@@ -272,7 +272,7 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
           <button
             type="button"
             onClick={() => onOpenMerlin(det.key)}
-            title="Ver características estilo Merlin"
+            title="Ver ficha de identificación en campo"
             aria-label={`Ver características de ${commonName}`}
             className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-[#e2dac8] bg-[#fffdf9] px-2.5 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642]"
           >

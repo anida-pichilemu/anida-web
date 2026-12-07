@@ -61,7 +61,7 @@ export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
       className="fixed inset-0 z-50 flex items-end justify-center bg-[#14251f]/80 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`Guía de campo Merlin: ${displayCommonName}`}
+      aria-label={`Guía de campo ANIDA: ${displayCommonName}`}
     >
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[#e2dac8] bg-[#fffdf9] shadow-2xl sm:rounded-3xl">
         {/* Merlin-style Hero Real Wildlife Photo */}
@@ -204,7 +204,7 @@ export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
           <div className="space-y-3 rounded-2xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4 text-xs leading-relaxed text-[#1b362d]/85">
             <div className="flex items-center gap-2 font-semibold text-[#1b362d]">
               <Feather className="h-4 w-4 text-[#8c5a3c]" />
-              <span className="text-sm">Identificación en Campo (Estilo Merlin Bird ID)</span>
+              <span className="text-sm">Identificación en Campo · Guía ANIDA</span>
             </div>
 
             {fieldTraits.shapeSize && (
