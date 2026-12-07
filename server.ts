@@ -1144,7 +1144,7 @@ async function startServer() {
     if (action === 'download-project' || action === 'download-export') {
       const isTar = req.query.format === 'tar' || req.query.format === 'tar.gz';
       const filePath = isTar ? '/tmp/anida-export.tar.gz' : '/tmp/anida-proyecto.zip';
-      if (!isTar && !fs.existsSync(filePath)) {
+      if (!isTar) {
         try {
           const pyScript = [
             'import os, zipfile',

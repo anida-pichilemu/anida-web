@@ -64,7 +64,10 @@ export async function onRequestDelete(context: PagesContext<{ id: string }>): Pr
   await env.DB.prepare(`DELETE FROM sound_sessions WHERE id = ?`).bind(id).run();
   if (env.MEDIA_BUCKET) {
     try {
-      await env.MEDIA_BUCKET.delete(`sound-sessions/${id}.wav`);
+      await Promise.all([
+        env.MEDIA_BUCKET.delete(`sound-sessions/${id}.mp3`),
+        env.MEDIA_BUCKET.delete(`sound-sessions/${id}.wav`),
+      ]);
     } catch {
       // ignore missing R2 audio
     }

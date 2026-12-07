@@ -51,10 +51,10 @@ export default defineConfig(() => {
           globIgnores: ['**/ort/**', '**/assets/aistudio/**'],
           runtimeCaching: [
             {
-              urlPattern: /\/ort\/.*/i,
+              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/onnxruntime-web@1\.31\.1\/dist\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'anida-ort-wasm-cache',
+                cacheName: 'anida-ort-wasm-cache-v2',
                 expiration: {
                   maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

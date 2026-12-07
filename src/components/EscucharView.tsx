@@ -458,8 +458,12 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const [sensitivity, setSensitivity] = useState<number>(1.0);
   const [minConfidence, setMinConfidence] = useState<number>(0.25);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [resolvedCustomLocality, setResolvedCustomLocality] = useState<string | null>(null);
   const [territorialFilter, setTerritorialFilter] = useState<boolean>(true);
-  const geoContext = useMemo(() => buildGeoSeasonalContext(coords), [coords]);
+  const geoContext = useMemo(
+    () => buildGeoSeasonalContext(coords, new Date(), resolvedCustomLocality),
+    [coords, resolvedCustomLocality]
+  );
   const [expectedLocalCount, setExpectedLocalCount] = useState<number | null>(null);
   const [topExpectedLocal, setTopExpectedLocal] = useState<BirdNetExpectedSpeciesItem[]>([]);
 
@@ -518,12 +522,33 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        setCoords({ lat, lon });
+        // Fast reverse geocoding via OpenStreetMap Nominatim
+        fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`,
+          { headers: { 'Accept-Language': 'es' } }
+        )
+          .then((r) => r.json())
+          .then((data: { address?: { suburb?: string; village?: string; town?: string; city?: string; county?: string } }) => {
+            const addr = data.address;
+            const name =
+              addr?.suburb ||
+              addr?.village ||
+              addr?.town ||
+              addr?.city ||
+              addr?.county;
+            if (name) {
+              setResolvedCustomLocality(name);
+            }
+          })
+          .catch(() => {});
       },
       () => {
         setCoords(null);
       },
-      { timeout: 5000, maximumAge: 60000 }
+      { timeout: 7000, maximumAge: 60000, enableHighAccuracy: true }
     );
   }, []);
 

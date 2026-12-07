@@ -10,8 +10,8 @@ export const BIRDNET_MODEL_URLS = {
     'https://huggingface.co/justinchuby/BirdNET-onnx/resolve/main/birdnet_data_model.onnx',
   labels: '/api/birdnet-asset?file=labels',
   labelsFallback: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/labels.txt',
-  ortMjs: '/ort/ort-wasm-simd-threaded.mjs',
-  ortWasm: '/ort/ort-wasm-simd-threaded.wasm',
+  ortWasmBinary:
+    'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm',
 } as const;
 
 const CACHE_NAME = 'anida-birdnet-v24-cache-v1';
@@ -243,19 +243,22 @@ async function ensureInitialized(): Promise<void> {
 
   initPromise = (async () => {
     try {
-      ort.env.wasm.wasmPaths = '/ort/';
+      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.proxy = false;
 
       // Warm ORT WASM runtime into Cache Storage cleanly for offline PWA
-      await fetchCachedBytes(
-        BIRDNET_MODEL_URLS.ortWasm,
-        15_400_000,
+      const wasmBytes = await fetchCachedBytes(
+        BIRDNET_MODEL_URLS.ortWasmBinary,
+        2_800_000,
         'Preparando motor WebAssembly SIMD',
         2,
-        10,
+        8,
         'application/wasm'
       );
+      if (wasmBytes && wasmBytes.byteLength > 0) {
+        ort.env.wasm.wasmBinary = wasmBytes.buffer;
+      }
 
       const labelsBytes = await fetchCachedBytes(
         BIRDNET_MODEL_URLS.labels,

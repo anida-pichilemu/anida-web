@@ -10,7 +10,12 @@ export async function onRequestGet(context: PagesContext<{ id: string }>): Promi
     return jsonResponse({ ok: false, message: 'MEDIA_BUCKET no configurado.' }, 503);
   }
 
-  const object = await env.MEDIA_BUCKET.get(`sound-sessions/${id}.wav`);
+  let object = await env.MEDIA_BUCKET.get(`sound-sessions/${id}.mp3`);
+  let fallbackContentType = 'audio/mpeg';
+  if (!object || !object.body) {
+    object = await env.MEDIA_BUCKET.get(`sound-sessions/${id}.wav`);
+    fallbackContentType = 'audio/wav';
+  }
   if (!object || !object.body) {
     return jsonResponse({ ok: false, message: 'Archivo de audio no disponible en R2.' }, 404);
   }
@@ -18,7 +23,7 @@ export async function onRequestGet(context: PagesContext<{ id: string }>): Promi
   return new Response(object.body, {
     status: 200,
     headers: {
-      'Content-Type': object.httpMetadata?.contentType || 'audio/wav',
+      'Content-Type': object.httpMetadata?.contentType || fallbackContentType,
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
   });

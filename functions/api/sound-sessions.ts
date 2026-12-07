@@ -17,6 +17,29 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
+function detectAudioFormat(
+  bytes: Uint8Array,
+  declaredMime?: string
+): { ext: 'mp3' | 'wav'; contentType: 'audio/mpeg' | 'audio/wav' } {
+  const isRiffWav =
+    bytes.byteLength >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46;
+  if (isRiffWav) {
+    return { ext: 'wav', contentType: 'audio/wav' };
+  }
+  const isId3Mp3 =
+    bytes.byteLength >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const isMpegFrame =
+    bytes.byteLength >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (isId3Mp3 || isMpegFrame || String(declaredMime || '').toLowerCase().includes('mpeg')) {
+    return { ext: 'mp3', contentType: 'audio/mpeg' };
+  }
+  return { ext: 'wav', contentType: 'audio/wav' };
+}
+
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const { env } = context;
   if (!env.DB) {
@@ -49,6 +72,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       durationSec: number;
       authorLabel: string;
       audioBase64: string;
+      audioMimeType: string;
       species: OnlineSoundSessionRecord['species'];
     }>;
 
@@ -62,10 +86,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       return jsonResponse({ ok: false, message: 'Archivo de audio vacío o inválido.' }, 400);
     }
 
+    const { ext, contentType } = detectAudioFormat(audioBytes, body.audioMimeType);
     const id = `SND-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(4)}`;
-    await env.MEDIA_BUCKET.put(`sound-sessions/${id}.wav`, audioBytes, {
+    await env.MEDIA_BUCKET.put(`sound-sessions/${id}.${ext}`, audioBytes, {
       httpMetadata: {
-        contentType: 'audio/wav',
+        contentType,
         cacheControl: 'public, max-age=31536000, immutable',
       },
     });

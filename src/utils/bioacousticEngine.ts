@@ -136,14 +136,15 @@ export function getBirdNetWeekOfYear(now = new Date()): number {
 
 export function buildGeoSeasonalContext(
   coords: { lat: number; lon: number } | null,
-  now = new Date()
+  now = new Date(),
+  resolvedCustomLocality?: string | null
 ): GeoSeasonalContext {
   const month = now.getMonth() + 1;
   const week = getBirdNetWeekOfYear(now);
   const seasonLabel = `${MONTH_NAMES_ES[month - 1]} · ${getSouthernSeason(month)} (Sem. ${week}/48)`;
 
   if (!coords) {
-    // Default corridor reference: Cáhuil coastal lagoon (-34.486898, -72.009676)
+    // Default fallback reference: Cáhuil coastal lagoon (-34.486898, -72.009676)
     return {
       month,
       week,
@@ -168,7 +169,12 @@ export function buildGeoSeasonalContext(
     }
   }
 
-  const inOHigginsCorridor = bestDist <= 85;
+  const inOHigginsCorridor = bestDist <= 65;
+  const nearestLocality = inOHigginsCorridor
+    ? nearest.name
+    : resolvedCustomLocality?.trim() ||
+      `Lat: ${Math.abs(coords.lat).toFixed(3)}°S, Lon: ${Math.abs(coords.lon).toFixed(3)}°O`;
+
   return {
     month,
     week,
@@ -176,12 +182,12 @@ export function buildGeoSeasonalContext(
     lon: coords.lon,
     hasRealGps: true,
     seasonLabel,
-    nearestLocality: nearest.name,
+    nearestLocality,
     distanceKm: Number(bestDist.toFixed(1)),
     inOHigginsCorridor,
     coordsLabel: inOHigginsCorridor
       ? `GPS ${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)} · ${nearest.name}`
-      : `GPS ${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)} · ${bestDist.toFixed(0)} km del corredor`,
+      : `GPS ${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)} (${bestDist.toFixed(0)} km del corredor O’Higgins)`,
   };
 }
 
