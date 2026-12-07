@@ -1,0 +1,26 @@
+name = "anida-web"
+main = "functions/worker.ts"
+compatibility_date = "2026-01-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api", "/api/*"]
+
+[vars]
+R2_PUBLIC_URL = "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "anida-db"
+database_id = "3bb65343-39fb-4dc0-8fdb-24b6d2039047"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "anida-media"
+
+# En Cloudflare Dashboard > Workers y páginas > anida-web > Configuración > Variables y secretos:
+# Agrega como Secret (o variable):
+#   ANIDA_ADMIN_KEY = tu-clave-maestra (si no la configuras usa ANIDA-CURADOR-2026 por defecto)
+#   GEMINI_API_KEY  = tu-api-key-de-gemini (para identificador fotográfico IA)
