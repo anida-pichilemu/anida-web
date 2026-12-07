@@ -46,6 +46,7 @@ export interface R2Bucket {
 export interface CloudflareEnv {
   DB: D1Database;
   MEDIA_BUCKET?: R2Bucket;
+  ASSETS?: { fetch(request: Request): Promise<Response> };
   R2_PUBLIC_URL?: string;
   ANIDA_ADMIN_KEY?: string;
   GEMINI_API_KEY?: string;
