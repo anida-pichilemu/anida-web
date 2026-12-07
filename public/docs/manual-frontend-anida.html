@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manual Front End · ANIDA 2.0 — Secano Costero</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f7f4eb;
+        --ivory: #fffdf9;
+        --border: #e2dac8;
+        --forest: #1b362d;
+        --forest-soft: #24473c;
+        --terracotta: #8c5a3c;
+        --gold: #c8a642;
+        --gold-soft: #e7d598;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--paper);
+        color: var(--forest);
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1, h2, h3, h4, .serif {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        letter-spacing: -0.01em;
+      }
+
+      .top-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(27, 54, 45, 0.96);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid rgba(200, 166, 66, 0.38);
+        color: var(--ivory);
+        padding: 0.75rem 1.25rem;
+      }
+
+      .top-toolbar-inner {
+        max-width: 1020px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
+      .brand-kicker {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold-soft);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 0.75rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid rgba(200, 166, 66, 0.45);
+        transition: background-color 150ms ease;
+      }
+
+      .btn-gold {
+        background: var(--gold);
+        color: var(--forest);
+        border-color: var(--gold);
+      }
+
+      .btn-gold:hover {
+        background: #d6b656;
+      }
+
+      .btn-outline {
+        background: rgba(255, 253, 249, 0.08);
+        color: var(--ivory);
+      }
+
+      .btn-outline:hover {
+        background: rgba(255, 253, 249, 0.16);
+      }
+
+      .page-wrap {
+        max-width: 1020px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+
+      .hero-card {
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.5rem;
+        padding: 2.25rem 2rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(27, 54, 45, 0.04);
+      }
+
+      .hero-card::before {
+        content: "";
+        position: absolute;
+        inset: 10px;
+        border: 1px solid rgba(200, 166, 66, 0.35);
+        border-radius: 1.1rem;
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin: 0 0 0.45rem;
+      }
+
+      .hero-title {
+        font-size: clamp(2rem, 4vw, 3rem);
+        line-height: 1.08;
+        margin: 0 0 0.75rem;
+        color: var(--forest);
+      }
+
+      .hero-sub {
+        font-size: 0.96rem;
+        color: rgba(27, 54, 45, 0.8);
+        max-width: 72ch;
+        margin: 0 0 1.4rem;
+      }
+
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.8rem;
+        color: rgba(27, 54, 45, 0.75);
+      }
+
+      .toc-card {
+        margin-top: 1.5rem;
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.25rem;
+        padding: 1.25rem 1.5rem;
+      }
+
+      .toc-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.5rem 1.25rem;
+        margin-top: 0.75rem;
+      }
+
+      .toc-link {
+        color: var(--forest);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        padding: 0.3rem 0;
+        border-bottom: 1px dashed transparent;
+      }
+
+      .toc-link:hover {
+        color: var(--terracotta);
+        border-bottom-color: var(--gold);
+      }
+
+      .section-card {
+        margin-top: 1.5rem;
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.35rem;
+        padding: 1.75rem;
+      }
+
+      .section-num {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+      }
+
+      .section-title {
+        font-size: 1.85rem;
+        margin: 0.2rem 0 0.9rem;
+        color: var(--forest);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.55rem;
+      }
+
+      h3.sub-title {
+        font-size: 1.32rem;
+        margin: 1.35rem 0 0.5rem;
+        color: var(--forest);
+      }
+
+      p {
+        margin: 0.45rem 0 0.85rem;
+        font-size: 0.92rem;
+        color: rgba(27, 54, 45, 0.86);
+      }
+
+      ul, ol {
+        margin: 0.35rem 0 1rem;
+        padding-left: 1.25rem;
+        font-size: 0.9rem;
+        color: rgba(27, 54, 45, 0.86);
+      }
+
+      li {
+        margin-bottom: 0.38rem;
+      }
+
+      .swatch-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.85rem;
+        margin: 0.9rem 0 1.2rem;
+      }
+
+      .swatch {
+        border: 1px solid var(--border);
+        border-radius: 0.9rem;
+        overflow: hidden;
+        background: var(--paper);
+      }
+
+      .swatch-color {
+        height: 46px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .swatch-meta {
+        padding: 0.55rem 0.75rem;
+        font-size: 0.76rem;
+      }
+
+      .swatch-meta strong {
+        display: block;
+        color: var(--forest);
+      }
+
+      .swatch-meta code {
+        font-size: 0.72rem;
+        color: var(--terracotta);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1rem;
+        margin: 0.75rem 0;
+      }
+
+      .info-box {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        padding: 1rem 1.15rem;
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+        margin: 0.9rem 0 1.25rem;
+      }
+
+      .stat-card {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 0.9rem;
+        padding: 0.75rem 0.9rem;
+      }
+
+      .stat-card .stat-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--terracotta);
+      }
+
+      .stat-card .stat-value {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: 1.65rem;
+        font-weight: 700;
+        line-height: 1.15;
+        color: var(--forest);
+        margin-top: 0.15rem;
+      }
+
+      .info-box h4 {
+        margin: 0 0 0.4rem;
+        font-size: 1.12rem;
+        color: var(--forest);
+      }
+
+      .callout {
+        margin: 1rem 0;
+        padding: 0.95rem 1.15rem;
+        border-radius: 0.95rem;
+        border-left: 4px solid var(--gold);
+        background: #f8f2df;
+        font-size: 0.88rem;
+        color: var(--forest);
+      }
+
+      .callout-warn {
+        border-left-color: var(--terracotta);
+        background: #f6ebe3;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.85rem 0 1.1rem;
+        font-size: 0.84rem;
+      }
+
+      th {
+        text-align: left;
+        background: var(--forest);
+        color: var(--ivory);
+        font-weight: 600;
+        padding: 0.6rem 0.75rem;
+      }
+
+      th:first-child {
+        border-top-left-radius: 0.55rem;
+      }
+
+      th:last-child {
+        border-top-right-radius: 0.55rem;
+      }
+
+      td {
+        padding: 0.55rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      tr:nth-child(even) td {
+        background: rgba(247, 244, 235, 0.55);
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.82em;
+        background: rgba(27, 54, 45, 0.07);
+        padding: 0.12rem 0.35rem;
+        border-radius: 0.35rem;
+        color: var(--forest);
+      }
+
+      .footer-note {
+        text-align: center;
+        margin-top: 2rem;
+        font-size: 0.78rem;
+        color: rgba(27, 54, 45, 0.62);
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+        }
+        .top-toolbar {
+          display: none !important;
+        }
+        .page-wrap {
+          padding: 0;
+          max-width: none;
+        }
+        .hero-card,
+        .toc-card,
+        .section-card {
+          box-shadow: none;
+          break-inside: avoid-page;
+          border-color: #d6ceb8;
+        }
+        a {
+          color: inherit;
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-toolbar">
+      <div class="top-toolbar-inner">
+        <div class="brand-lockup">
+          <svg width="30" height="30" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M 78.5,20.0 A 44,44 0 1,1 45.0,19.2" stroke="#fffdf9" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M 23.0,78.0 A 40.5,40.5 0 0,1 26.0,34.0" stroke="#fffdf9" stroke-width="1.5" stroke-opacity="0.72" stroke-linecap="round"/>
+            <path d="M 97.0,44.0 A 40.5,40.5 0 0,1 89.0,86.0" stroke="#fffdf9" stroke-width="1.5" stroke-opacity="0.72" stroke-linecap="round"/>
+            <g transform="translate(34 35) scale(0.39)">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M46.5,0.1Q48.9,0.0 53.0,0.1Q57.0,0.2 57.2,0.6Q57.5,0.9 60.5,1.0Q63.5,1.1 64.0,1.5Q64.5,1.9 69.0,2.5Q73.5,3.1 75.7,4.2Q77.9,5.3 81.3,9.2Q84.7,13.1 86.3,17.3Q87.9,21.5 88.5,25.0Q89.1,28.5 90.0,30.5Q90.9,32.5 91.5,36.0Q92.1,39.5 93.0,41.5Q93.9,43.5 94.5,47.0Q95.1,50.5 96.0,52.5Q96.9,54.5 97.5,58.0Q98.1,61.5 99.0,63.5Q99.9,65.5 100.0,67.0Q100.1,68.5 101.0,70.5Q101.9,72.5 102.0,74.0Q102.1,75.5 103.0,77.5Q103.9,79.5 104.0,80.9Q104.0,82.3 106.0,87.9Q107.9,93.5 108.0,95.0Q108.1,96.5 109.5,100.0Q110.9,103.5 111.0,105.0Q111.1,106.5 112.5,110.0Q113.9,113.5 114.0,115.0Q114.1,116.5 117.0,125.5Q120.0,134.4 122.7,139.2Q125.3,143.9 128.5,147.0Q131.7,150.1 132.3,151.3Q132.9,152.5 132.9,153.7Q133.0,154.9 132.3,156.4Q131.7,157.9 130.6,158.9Q129.4,159.9 116.7,159.4Q103.9,159.0 99.2,159.1Q94.5,159.1 94.1,159.5Q93.7,159.9 92.3,159.9Q90.9,160.0 88.0,159.3Q85.1,158.7 84.6,158.1Q84.1,157.5 84.1,154.5Q84.1,151.5 86.5,148.5Q88.9,145.5 89.5,143.8Q90.0,142.2 90.0,140.5Q90.0,138.8 89.0,136.1Q88.0,133.3 88.0,131.9Q87.9,130.5 87.0,128.5Q86.1,126.5 85.5,123.0Q84.9,119.5 84.0,117.5Q83.1,115.5 82.5,112.0Q81.9,108.5 80.7,105.8Q79.4,103.0 74.9,105.5Q70.4,108.0 61.2,110.7Q52.1,113.3 49.6,114.8Q47.1,116.3 45.0,118.3Q43.0,120.4 42.1,121.2Q41.3,122.1 41.1,123.0Q40.9,123.9 40.1,124.6Q39.3,125.3 39.5,125.5Q39.7,125.7 41.4,124.0Q43.1,122.3 47.8,120.2Q52.5,118.1 59.0,117.5Q65.5,116.9 66.0,116.5Q66.5,116.1 68.0,116.0Q69.5,115.9 71.1,115.0Q72.7,114.0 73.3,114.5Q74.0,115.1 72.3,118.5Q70.7,121.9 68.3,124.3Q65.9,126.7 63.7,127.8Q61.5,128.9 53.5,129.0Q45.5,129.1 44.3,129.7Q43.1,130.3 40.7,132.7Q38.3,135.1 37.2,137.8Q36.1,140.5 36.0,142.3Q36.0,144.2 38.5,147.8Q40.9,151.5 40.9,154.5Q40.9,157.5 40.4,158.1Q39.9,158.7 37.7,159.3Q35.5,160.0 34.4,159.9Q33.2,159.9 32.9,159.5Q32.5,159.1 28.4,159.1Q24.2,159.0 17.4,159.1Q10.5,159.1 10.2,159.5Q9.8,159.9 8.7,159.9Q7.6,160.0 7.0,159.6Q6.5,159.1 4.5,159.0Q2.5,158.9 1.4,157.9Q0.2,157.0 0.1,154.6Q0.0,152.1 1.1,150.2Q2.3,148.3 3.5,147.7Q4.7,147.0 8.2,142.9Q11.7,138.9 14.8,130.7Q17.9,122.5 18.0,121.0Q18.1,119.5 19.0,117.5Q19.9,115.5 20.0,114.0Q20.1,112.5 23.0,103.5Q25.9,94.5 26.5,91.0Q27.1,87.5 29.0,82.0Q30.9,76.5 31.5,73.0Q32.1,69.5 34.0,64.0Q35.9,58.5 36.0,57.1Q36.0,55.7 37.5,51.6Q38.9,47.5 40.5,40.0Q42.1,32.5 43.5,28.4Q45.0,24.2 45.4,21.8Q45.7,19.3 45.2,17.7Q44.7,16.1 42.4,12.8Q40.1,9.5 40.1,6.5Q40.1,3.5 42.0,1.9Q44.0,0.2 46.5,0.1ZM62.0,40.9Q61.2,40.3 60.7,40.9Q60.1,41.5 56.5,57.0Q52.9,72.5 52.0,74.5Q51.1,76.5 51.0,77.9Q51.0,79.3 50.5,79.9Q50.1,80.5 50.0,81.9Q50.0,83.3 49.5,83.9Q49.1,84.5 49.0,85.9Q49.0,87.3 48.5,87.9Q48.1,88.5 48.0,89.9Q48.0,91.3 47.5,91.9Q47.1,92.5 47.0,93.9Q47.0,95.3 45.0,102.2Q43.0,109.1 43.4,109.4Q43.7,109.7 48.4,106.6Q53.0,103.4 54.0,101.5Q54.9,99.5 55.0,94.0Q55.1,88.5 57.9,83.7Q60.7,78.9 61.4,76.8Q62.0,74.6 62.9,74.4Q63.7,74.2 64.2,74.7Q64.7,75.1 65.8,77.8Q66.9,80.5 66.9,86.5Q66.9,92.5 65.8,95.2Q64.7,97.9 62.0,101.3Q59.3,104.7 62.1,103.7Q64.9,102.7 68.8,100.3Q72.7,98.0 74.3,96.2Q75.9,94.5 76.0,91.7Q76.0,88.9 74.0,82.1Q72.0,75.3 72.0,73.9Q71.9,72.5 71.5,71.9Q71.0,71.3 71.0,69.9Q70.9,68.5 70.5,67.9Q70.0,67.3 70.0,65.9Q69.9,64.5 69.0,62.5Q68.1,60.5 67.5,57.0Q66.9,53.5 64.9,47.5Q62.9,41.5 62.0,40.9ZM82.5,58.8Q81.2,58.3 80.7,59.9Q80.1,61.5 80.1,67.5Q80.1,73.5 81.2,75.7Q82.3,77.9 83.0,78.5Q83.7,79.1 84.8,81.8Q85.9,84.5 85.5,87.5Q85.1,90.5 85.5,90.5Q85.9,90.5 86.0,89.3Q86.1,88.2 86.5,87.8Q86.9,87.5 87.0,84.2Q87.0,80.9 87.4,80.2Q87.8,79.6 87.4,79.0Q87.1,78.5 86.7,73.5Q86.2,68.4 87.0,68.8Q87.7,69.1 88.3,70.8Q88.9,72.5 89.2,76.7Q89.6,80.8 90.3,78.0Q91.0,75.2 91.0,73.3Q90.9,71.5 90.3,69.8Q89.7,68.1 88.7,66.1Q87.7,64.1 86.0,62.5Q84.3,60.9 84.0,60.1Q83.7,59.3 82.5,58.8Z" fill="#fffdf9"/>
+            </g>
+            <path d="M 55.2,31.2 L 54.4,35.6 M 60.4,30.8 L 61.0,35.6" stroke="#fffdf9" stroke-width="1.9" stroke-linecap="round"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M 39.5,32.6 C 45.2,30.0 49.5,26.3 53.5,21.3 C 56.8,16.7 60.0,12.5 64.2,12.0 C 67.2,11.6 69.5,13.0 70.9,14.8 L 76.6,15.5 L 71.4,18.2 C 71.3,22.0 69.0,26.4 64.9,29.3 C 61.6,31.5 56.8,32.3 51.4,32.5 C 47.0,32.7 43.0,33.3 39.5,32.6 Z M 67.45,15.2 A 1.45,1.45 0 1,0 64.55,15.2 A 1.45,1.45 0 1,0 67.45,15.2 Z M 48.2,28.8 C 53.6,27.2 58.2,24.6 61.4,21.5 C 62.0,20.9 62.9,21.8 62.2,22.5 C 58.8,25.8 54.0,28.5 48.5,30.1 C 47.8,30.3 47.5,29.0 48.2,28.8 Z" fill="#fffdf9"/>
+          </svg>
+          <div class="brand-kicker">ANIDA 2.0 · DOCUMENTACIÓN OFICIAL DEL SITIO</div>
+        </div>
+        <div class="toolbar-actions">
+          <a class="btn btn-outline" href="/docs/manual-backend-anida.html">Ver Manual Back End</a>
+          <button class="btn btn-outline" type="button" onclick="downloadSelf('html')">Descargar HTML</button>
+          <button class="btn btn-outline" type="button" onclick="downloadSelf('doc')">Descargar Word (.doc)</button>
+          <button class="btn btn-gold" type="button" onclick="window.print()">
+            Imprimir / Guardar PDF
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-wrap">
+      <section class="hero-card">
+        <p class="eyebrow">CUADERNO DE ARQUITECTURA Y EXPERIENCIA DE USUARIO</p>
+        <h1 class="hero-title">Manual del Sitio Front End · ANIDA 2.0</h1>
+        <p class="hero-sub">
+          Documento completo con todas las características visuales, funcionales, acústicas,
+          geográficas, mecanismos internos de seguridad NFC/QR anticuriosos, limpieza de historial
+          y operación offline de la aplicación web progresiva (PWA) para el corredor naturalista del
+          secano costero de O’Higgins.
+        </p>
+        <div class="meta-row">
+          <span><strong>Ámbito:</strong> Aplicación pública de campo (Álbum, Bioacústico y Territorio)</span>
+          <span><strong>Tecnología:</strong> React 19 · Vite 8 · Tailwind CSS v4 · Leaflet · ONNX Web</span>
+          <span><strong>Corredor:</strong> Ciruelos · Pañul · Alto Ramírez · Barrancas · Cáhuil · Punta de Lobos · Pichilemu</span>
+        </div>
+      </section>
+
+      <nav class="toc-card" aria-label="Índice del documento">
+        <div class="section-num">ÍNDICE DE CONTENIDOS</div>
+        <div class="toc-grid">
+          <a class="toc-link" href="#estado-vivo">00 · Estado Vivo Sincronizado del Sitio</a>
+          <a class="toc-link" href="#identidad">01 · Identidad Editorial y Diseño</a>
+          <a class="toc-link" href="#navegacion">02 · Arquitectura y Rutas de Entrada</a>
+          <a class="toc-link" href="#anticuriosos">03 · Seguridad Interna NFC/QR e Historial</a>
+          <a class="toc-link" href="#album">04 · Pestaña Álbum (Láminas y Fichas)</a>
+          <a class="toc-link" href="#bioacustico">05 · Pestaña Escuchar (Bioacústico y Foto)</a>
+          <a class="toc-link" href="#postal">06 · Postal de Campo Viral (9:16 + QR)</a>
+          <a class="toc-link" href="#territorio">07 · Pestaña Territorio (Mapa de Lugares)</a>
+          <a class="toc-link" href="#pwa">08 · Modo Offline, PWA y Memoria Local</a>
+        </div>
+      </nav>
+
+      <!-- ANIDA_LIVE_SNAPSHOT_START -->
+      <!-- El servidor inyecta aquí automáticamente el estado en vivo del catálogo, taller, territorio y bioacústica -->
+      <!-- ANIDA_LIVE_SNAPSHOT_END -->
+
+      <!-- 01 -->
+      <section id="identidad" class="section-card">
+        <div class="section-num">SECCIÓN 01</div>
+        <h2 class="section-title">Identidad Editorial y Sistema Visual</h2>
+        <p>
+          La interfaz pública sigue una estética de <strong>cuaderno naturalista de museo y gabinete
+          botánico</strong>, evitando el aspecto recargado de aplicaciones genéricas y privilegiando
+          la legibilidad en terreno bajo luz natural.
+        </p>
+
+        <div class="callout">
+          <strong>Sistema de Marca Monocromático (Verde Único <code>#1b362d</code>):</strong>
+          tanto el <strong>Logotipo ANIDA</strong> (trazado vectorial fiel con ramas botánicas
+          en ambas «A»), la bajada ópticamente compensada <strong>«CONOCER · AMAR · PROTEGER»</strong>
+          y el <strong>Isotipo («A» + ave posada arriba)</strong> comparten exactamente el mismo
+          tono verde bosque (o blanco marfil invertido sobre fondos oscuros). <strong>Regla de
+          uso exclusivo:</strong> jamás se muestran juntos; el Isotipo se reserva solo para estados
+          de carga y espacios reducidos (móvil estrecho, ícono PWA, encabezados compactos), y el
+          Logotipo completo cuando existe ancho suficiente. Descarga vectorial directa:
+          <a href="/anida-isotipo.svg" download="ANIDA-Isotipo-Verde.svg" style="color:#1b362d;font-weight:700;">Isotipo .SVG</a> ·
+          <a href="/anida-logotipo.svg" download="ANIDA-Logotipo-Verde.svg" style="color:#1b362d;font-weight:700;">Logotipo .SVG</a>
+          (también disponibles en <em>Admin → Contacto y Mapa</em>).
+        </div>
+
+        <div class="swatch-grid">
+          <div class="swatch">
+            <div class="swatch-color" style="background:#f7f4eb;"></div>
+            <div class="swatch-meta"><strong>Papel de Campo</strong><code>#f7f4eb</code></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background:#fffdf9;"></div>
+            <div class="swatch-meta"><strong>Marfil Tarjeta</strong><code>#fffdf9</code></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background:#1b362d;"></div>
+            <div class="swatch-meta"><strong>Verde Bosque</strong><code>#1b362d</code></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background:#c8a642;"></div>
+            <div class="swatch-meta"><strong>Oro Editorial</strong><code>#c8a642</code></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background:#8c5a3c;"></div>
+            <div class="swatch-meta"><strong>Terracota Secano</strong><code>#8c5a3c</code></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background:#e2dac8;"></div>
+            <div class="swatch-meta"><strong>Filete Cálido</strong><code>#e2dac8</code></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="info-box">
+            <h4>Tipografía Jerárquica</h4>
+            <ul>
+              <li><strong>Cormorant Garamond:</strong> Títulos de portada, nombres de especies, encabezados de láminas y tarjetas editoriales.</li>
+              <li><strong>Plus Jakarta Sans:</strong> Controles, filtros, metadatos, botones y lectura técnica en pantalla.</li>
+              <li><strong>Great Vibes:</strong> Firma caligráfica de cierre en las láminas y portadas coleccionables.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>Principios de Interfaz Móvil</h4>
+            <ul>
+              <li>Barra inferior fija tipo <em>glassmorphism</em> con acceso directo a <strong>Álbum</strong>, botón central elevado <strong>Escuchar</strong> y <strong>Territorio</strong>.</li>
+              <li>Áreas táctiles mínimas de <code>44px</code> optimizadas para celulares en caminatas o salidas de campo.</li>
+              <li>Indicador discreto de estado sin conexión y botón contextual de instalación como app nativa (PWA).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section id="navegacion" class="section-card">
+        <div class="section-num">SECCIÓN 02</div>
+        <h2 class="section-title">Arquitectura General y Enlaces Directos por URL</h2>
+        <p>
+          La aplicación funciona como una SPA en <strong>React 19 + TypeScript</strong> que interpreta
+          parámetros de URL al iniciar para abrir directamente la experiencia deseada sin pasos intermedios:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Parámetro URL</th>
+              <th>Comportamiento en Front End</th>
+              <th>Uso habitual</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>?tab=album|escuchar|territorio</code></td>
+              <td>Abre directamente la pestaña indicada.</td>
+              <td>Enlace desde postales de campo, redes sociales o códigos QR impresos.</td>
+            </tr>
+            <tr>
+              <td><code>?token=CODE&amp;pin=PIN</code></td>
+              <td>Captura el parámetro antes del primer render, borra el enlace del historial, abre <em>TokenPieceSpotlight</em> y activa el contador anticuriosos de 3 minutos.</td>
+              <td>Escaneo de etiquetas <strong>NFC NTAG215</strong> o códigos QR de piezas del taller.</td>
+            </tr>
+            <tr>
+              <td><code>?session=SND-ID&amp;sp=...&amp;t=12.4</code></td>
+              <td>Carga la grabación bioacústica compartida en <em>Escuchar</em> y salta al instante exacto del canto.</td>
+              <td>Compartir una escucha real grabada en terreno con amigos o redes sociales.</td>
+            </tr>
+            <tr>
+              <td><code>?tab=territorio&amp;sighting=AV-ID</code></td>
+              <td>Abre el mapa territorial centrado en el punto exacto de la fotografía o hallazgo publicado.</td>
+              <td>Compartir la ubicación exacta de un acontecimiento en el mapa comunitario.</td>
+            </tr>
+            <tr>
+              <td><code>?especie=ANIDA-06</code></td>
+              <td>Destaca y desplaza el álbum hacia esa especie; si está bloqueada, abre desbloqueo con borrado de historial y contador de 3 minutos.</td>
+              <td>Vínculos directos a fichas del catálogo.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 03 -->
+      <section id="anticuriosos" class="section-card">
+        <div class="section-num">SECCIÓN 03</div>
+        <h2 class="section-title">Comportamiento Interno Anticuriosos, Borrado de Enlace e Historial</h2>
+        <p>
+          ANIDA 2.0 implementa un <strong>ciclo estricto de protección de piezas físicas</strong> para evitar
+          que alguien que escanea un chip <strong>NTAG215 (NFC)</strong> o un código <strong>QR</strong> por
+          curiosidad (en una tienda, feria o sobre una pieza ajena) pueda copiar la URL, guardar la página en su
+          historial o quedarse viendo la ficha sin haberla adquirido y validado con su PIN.
+        </p>
+
+        <ol>
+          <li>
+            <strong>Captura síncrona previa al primer pintado (<code>src/main.tsx</code>):</strong>
+            Antes de montar la interfaz de React (<code>createRoot</code>), el navegador lee
+            <code>window.location.search</code>. Si detecta <code>token</code>, <code>code</code>,
+            <code>pin</code> o <code>especie</code>:
+            <ul>
+              <li>Guarda la consulta temporalmente en la variable volátil <code>window.__ANIDA_BOOT_SEARCH__</code>.</li>
+              <li>Ejecuta inmediatamente <code>window.history.replaceState(null, '', window.location.pathname + preservedHash)</code>.</li>
+              <li><strong>Efecto real:</strong> El link con el token/PIN desaparece de la barra de direcciones al milisegundo cero y <strong>nunca queda registrado en el historial del navegador</strong> (ni al presionar "Atrás" ni al revisar el historial reciente).</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Limpieza secundaria en memoria (<code>App.tsx</code>):</strong>
+            Una vez leída la pieza desde <code>bootSearchRef</code> y consultado <code>/api?action=inspect-token</code>,
+            se vacía <code>window.__ANIDA_BOOT_SEARCH__ = undefined</code> y se vuelve a sanitizar la URL con
+            <code>history.replaceState</code>.
+          </li>
+          <li>
+            <strong>Vista temporal <em>Spotlight</em> y protección de lámina (<code>TokenPieceSpotlight.tsx</code>):</strong>
+            <ul>
+              <li>Si el visitante <strong>no es el dueño</strong> (su <code>anida2_album_code_v1</code> local no coincide con <code>ownerAlbumCode</code>), la lámina vectorial se muestra <strong>bloqueada con candado/veladura</strong> salvo que ingrese el PIN alfanumérico de la pieza.</li>
+              <li>Solo puede escuchar una muestra del canto y ver el aviso de activación o <em>"Esta pieza ya tiene un coleccionista"</em>.</li>
+              <li>Si la pieza ya fue validada previamente por su dueño en otro teléfono, únicamente permite recuperarla pulsando <em>"Soy el dueño · Recuperar"</em> e ingresando el código secreto de álbum <code>ANIDA-XXXX</code>.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Temporizador regresivo de 3 minutos (<code>180 segundos</code>):</strong>
+            <ul>
+              <li>Para cualquier escaneo NFC/QR o enlace <code>?especie=</code> no perteneciente al álbum del dispositivo, se activa un reloj visible de <code>03:00</code> (<code>tokenRemainingSec</code>).</li>
+              <li>Cuando el reloj llega a <code>00:00</code> —o si la persona presiona <em>"Solo estoy mirando · Volver a la página principal"</em>—, se ejecuta <code>handleReturnHomeFromSpotlight(true)</code>: cierra la ficha, cierra cualquier modal abierto (<code>UnlockModal</code>, <code>ZoomModal</code>), borra <code>urlToken</code>/<code>urlPin</code>, fuerza la URL a <code>/</code>, vuelve arriba y muestra el aviso de sesión temporal finalizada.</li>
+              <li><strong>Resultado completo:</strong> El curioso no puede recargar para volver a ver la ficha, no encuentra el enlace en la barra ni en el historial, y tras 3 minutos es devuelto automáticamente a la portada general de ANIDA.</li>
+            </ul>
+          </li>
+        </ol>
+
+        <div class="callout callout-warn">
+          <strong>Excepción exclusiva del dueño legítimo:</strong> Cuando el visitante sí posee el código de álbum
+          propietario guardado en su navegador (o completa la activación con el PIN correcto), el contador
+          de 3 minutos se desactiva (<code>tokenRemainingSec = null</code>) y la lámina queda desbloqueada
+          permanentemente en su colección.
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section id="album" class="section-card">
+        <div class="section-num">SECCIÓN 04</div>
+        <h2 class="section-title">Pestaña 1 · Álbum Naturalista (34 Especies)</h2>
+        <p>
+          El álbum comienza mostrando la portada editorial (<code>PortadaAlbum</code>) con el avance
+          del coleccionista y las 6 especies iniciales precargadas, cargando progresivamente el resto
+          del archivo de <strong>34 especies del secano costero</strong> desde <code>/api?action=album</code>.
+        </p>
+
+        <h3 class="sub-title">Funciones y Flujo de Uso</h3>
+        <ul>
+          <li><strong>Buscador en tiempo real:</strong> Filtra instantáneamente por nombre común, nombre científico o localidad del corredor.</li>
+          <li><strong>Filtros temáticos rápidos:</strong> <em>Todas</em>, <em>Desbloqueadas</em>, <em>Aves rapaces</em>, <em>Humedal y costa</em> y <em>Bosque y matorral</em>.</li>
+          <li><strong>Doble vista (Grilla / Libro):</strong> Alterna entre cuadrícula de láminas y lectura paginada horizontal tipo cuaderno de campo.</li>
+          <li><strong>Tarjetas con giro 3D (<code>SpeciesCard</code>):</strong>
+            <ul>
+              <li><em>Anverso:</em> Lámina botánica SVG compuesta dinámicamente (<code>SvgPlateCompositor</code>) si está desbloqueada, o reserva con silueta grabada y candado si aún no se valida su pieza. Sello de validación animado al desbloquear.</li>
+              <li><em>Reverso científico:</em> Taxonomía (orden, familia, género), estado de conservación <strong>UICN</strong> (LC, NT, VU), hábitat, dieta, comportamiento, rasgo clave, notas de campo y reproductor acústico con barra de progreso.</li>
+            </ul>
+          </li>
+          <li><strong>Vista ampliada (<code>ZoomModal</code>):</strong> Permite inspeccionar en gran formato la lámina vectorial y sus detalles científicos.</li>
+          <li><strong>Desbloqueo y Recuperación (<code>UnlockModal</code>):</strong> Valida el par <em>Token + PIN alfanumérico</em> de piezas compradas o regaladas y asigna o asocia un código de álbum personal (<code>ANIDA-XXXX</code>) para recuperar la colección desde cualquier dispositivo.</li>
+        </ul>
+      </section>
+
+      <!-- 05 -->
+      <section id="bioacustico" class="section-card">
+        <div class="section-num">SECCIÓN 05</div>
+        <h2 class="section-title">Pestaña 2 · Reconocedor Bioacústico y Fotográfico (Escuchar)</h2>
+        <p>
+          Diseñada como herramienta científica autónoma de terreno, combina reconocimiento bioacústico
+          neuronal en el navegador con identificación visual asistida por IA.
+        </p>
+
+        <div class="grid-2">
+          <div class="info-box">
+            <h4>Motor Neuronal BirdNET V2.4 (Local)</h4>
+            <ul>
+              <li>Corre 100 % en un <strong>Web Worker</strong> mediante <code>onnxruntime-web</code> (44 MB descargables y cacheables para usar sin internet en el cerro o humedal).</li>
+              <li>Muestrea audio mono a <strong>48 kHz</strong> en ventanas deslizantes y aplica filtro geográfico y estacional (48 semanas del año) específico para las coordenadas del corredor.</li>
+              <li>Mapea sinónimos taxonómicos (por ejemplo <em>Pyrope pyrope</em> &rarr; Diucón, <em>Bubo virginianus</em> &rarr; Tucúquere) a las 34 láminas ANIDA y traduce nombres comunes chilenos para especies regionales adicionales.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>Flujos de Captura y Compartición</h4>
+            <ul>
+              <li><strong>Escucha en vivo:</strong> Grabación por micrófono con espectrograma en tiempo real y detección continua de especies.</li>
+              <li><strong>Subir audio:</strong> Analiza grabaciones previas en formatos <code>.wav</code>, <code>.mp3</code> o <code>.m4a</code>.</li>
+              <li><strong>Identificar por fotografía:</strong> Captura o sube una foto y consulta <code>POST /api/identify-photo</code> para sugerir hasta 3 especies del catálogo ANIDA con porcentaje de confianza.</li>
+              <li><strong>Guardar escucha online:</strong> Sube el audio real y los marcadores exactos por segundo (<code>POST /api/sound-sessions</code>) para compartir la escucha con su espectrograma interactivo.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Conexión directa con la lámina del ave:</strong> Al tocar cualquier ave detectada en vivo o en una grabación guardada, se abre <code>MerlinSpeciesModal</code> con su ficha naturalista, reproducción de canto, botón para desbloquear si pertenece al catálogo y acceso directo a crear su <strong>Postal de Campo</strong>.
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section id="postal" class="section-card">
+        <div class="section-num">SECCIÓN 06</div>
+        <h2 class="section-title">Postal de Campo Viral (Formato 9:16 + Código QR)</h2>
+        <p>
+          Integrada dentro del reconocedor bioacústico y en el mapa territorial (<code>FieldPostcardModal</code> +
+          <code>generateFieldPostcardPng</code>), convierte cada avistamiento o escucha en una pieza visual
+          lista para compartir en Instagram Stories, TikTok y WhatsApp atrayendo tráfico real al sitio y
+          a la app bioacústica.
+        </p>
+        <ul>
+          <li><strong>Resolución vertical 1080 × 1920 px:</strong> Encabezado editorial verde bosque con cinta dorada, localidad y fecha exacta.</li>
+          <li><strong>Fotografía real del entorno:</strong> Permite usar la cámara o galería; la foto se comprime automáticamente (hasta 1600 px) y se encuadra con ajuste tipo <em>cover</em> y velo oscuro inferior para contraste legible.</li>
+          <li><strong>Medallón de lámina SVG:</strong> Si la especie está desbloqueada, inserta automáticamente la ilustración vectorial normalizada; si no tiene lámina desbloqueada, dibuja un emblema botánico elegante de campo.</li>
+          <li><strong>Tipografía autoajustable:</strong> El nombre común de la especie reduce su tamaño o se divide en 2 líneas automáticamente para evitar desbordes horizontales.</li>
+          <li><strong>Código QR y URL directa de ANIDA:</strong> Genera con <code>qrcode</code> un QR escaneable que apunta directamente a la grabación compartida, punto en el mapa o app bioacústica, junto con un botón de copia de mensaje sugerido y soporte de <em>Web Share API</em> con el archivo PNG adjunto.</li>
+        </ul>
+      </section>
+
+      <!-- 07 -->
+      <section id="territorio" class="section-card">
+        <div class="section-num">SECCIÓN 07</div>
+        <h2 class="section-title">Pestaña 3 · Mapa Territorial y Acontecimientos de Campo</h2>
+        <p>
+          Enfocada en <strong>compartir los lugares reales donde ocurrió un hallazgo</strong> (una
+          fotografía en terreno o una escucha real grabada), no en reproducir cantos de catálogo.
+        </p>
+
+        <h3 class="sub-title">Cartografía y Coordenadas Verificadas del Corredor</h3>
+        <p>
+          El mapa utiliza <strong>Leaflet</strong> con cambio instantáneo entre <em>Mapa ilustrado</em>
+          (Esri World Topo Map sin claves ni marcas de agua) y <em>Satélite Real</em> (Esri World Imagery),
+          conectando las 7 localidades mediante la red vial real definida en <code>src/data/corridorRoads.ts</code>
+          (Ruta I-50, Ruta I-520, Camino a Barrancas y Ruta Costera I-502):
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Localidad del Corredor</th>
+              <th>Latitud</th>
+              <th>Longitud</th>
+              <th>Ambiente Principal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Ciruelos</strong></td><td><code>-34.461778</code></td><td><code>-71.972047</code></td><td>Secano interior y espinal antiguo (Ruta I-50)</td></tr>
+            <tr><td><strong>Hito Pañul y Cruce Pañul</strong></td><td><code>-34.478018</code></td><td><code>-71.956629</code></td><td>Lomeríos de arcilla alfarera y matorral esclerófilo</td></tr>
+            <tr><td><strong>Alto Ramírez</strong></td><td><code>-34.481844</code></td><td><code>-71.904775</code></td><td>Quebradas húmedas de neblina costera y peumos</td></tr>
+            <tr><td><strong>Salinas de Barrancas</strong></td><td><code>-34.501639</code></td><td><code>-71.986232</code></td><td>Vegas y terrazas salinas del estero Nilahue</td></tr>
+            <tr><td><strong>Cáhuil</strong></td><td><code>-34.486898</code></td><td><code>-72.009676</code></td><td>Estuario, totorales y salinas artesanales</td></tr>
+            <tr><td><strong>Punta de Lobos</strong></td><td><code>-34.425527</code></td><td><code>-72.047613</code></td><td>Acantilados graníticos y praderas marinas</td></tr>
+            <tr><td><strong>Pichilemu</strong></td><td><code>-34.381661</code></td><td><code>-72.015759</code></td><td>Borde litoral, dunas y laguna Petrel</td></tr>
+          </tbody>
+        </table>
+
+        <h3 class="sub-title">Funciones Interactivas en Terreno</h3>
+        <ul>
+          <li><strong>Marcar lugar exacto:</strong> Al tocar sobre el mapa o mover el marcador borrador, o usar GPS del navegador, se fijan las coordenadas precisas del acontecimiento.</li>
+          <li><strong>Adjuntar fotografía o vincular escucha real:</strong> Se puede subir una fotografía comprimida (hasta 1280 px) o asociar una sesión grabada en el Bioacústico; al seleccionar un punto de escucha en el mapa aparece su reproductor de audio real (<code>&lt;audio controls&gt;</code>) y el botón para abrir el espectrograma.</li>
+          <li><strong>Publicación comunitaria y enlace compartible:</strong> Se guarda localmente y se publica al servidor (<code>POST /api/sightings</code>) generando una URL directa al punto (<code>?tab=territorio&amp;sighting=...</code>).</li>
+          <li><strong>Exportación abierta:</strong> Botones para descargar toda la bitácora de registros en formato <strong>CSV</strong> o <strong>GeoJSON</strong> compatible con QGIS y Google Earth.</li>
+          <li><strong>Ubicación del taller:</strong> Pin dedicado que lee las coordenadas y canales de contacto configurados desde el Back End.</li>
+        </ul>
+      </section>
+
+      <!-- 08 -->
+      <section id="pwa" class="section-card">
+        <div class="section-num">SECCIÓN 08</div>
+        <h2 class="section-title">Modo Offline (PWA) y Persistencia en el Navegador</h2>
+        <p>
+          La aplicación se instala como PWA mediante <code>vite-plugin-pwa</code> y Workbox con
+          estrategias de caché independientes para garantizar continuidad en zonas rurales sin señal:
+        </p>
+        <ul>
+          <li><strong>Caché de larga duración (CacheFirst):</strong> Binarios WASM de ONNX (<code>/ort/</code>), pesos de BirdNET V2.4, láminas/audios de Cloudflare R2, cuadrantes de mapa visitados (hasta 300 tiles / 30 días) y fuentes tipográficas.</li>
+          <li><strong>Catálogo dinámico (StaleWhileRevalidate):</strong> Respuestas de <code>/anida-manifest.json</code> y <code>/api?action=album</code> para mostrar el catálogo de inmediato incluso sin cobertura.</li>
+        </ul>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Llave en <code>localStorage</code></th>
+              <th>Qué almacena en el dispositivo del usuario</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>anida2_album_code_v1</code></td><td>Código único de álbum asignado al coleccionista (ej. <code>ANIDA-4821</code>).</td></tr>
+            <tr><td><code>anida2_unlocked_ids_v1</code></td><td>IDs de las especies desbloqueadas en el álbum personal.</td></tr>
+            <tr><td><code>anida2_unlocked_species_v1</code></td><td>Respaldo de nombres/datos desbloqueados.</td></tr>
+            <tr><td><code>anida2_album_view_mode_v1</code></td><td>Preferencia de lectura entre vista <code>grid</code> o <code>libro</code>.</td></tr>
+            <tr><td><code>anida2_svg_layout_overrides_v1</code></td><td>Ajustes de composición visual heredados del taller en sesión local.</td></tr>
+            <tr><td><code>anida2_user_sightings_v1</code></td><td>Avistamientos georreferenciados registrados desde ese dispositivo.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <p class="footer-note">
+        ANIDA 2.0 · Cuaderno Naturalista del Secano Costero · Documentación Front End
+      </p>
+    </main>
+
+    <script>
+      function downloadSelf(format) {
+        var html = '<!doctype html>\n' + document.documentElement.outerHTML;
+        var isDoc = format === 'doc';
+        var mime = isDoc ? 'application/msword;charset=utf-8' : 'text/html;charset=utf-8';
+        var filename = isDoc ? 'ANIDA-Manual-FrontEnd.doc' : 'ANIDA-Manual-FrontEnd.html';
+        var blob = new Blob([html], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+    </script>
+  </body>
+</html>

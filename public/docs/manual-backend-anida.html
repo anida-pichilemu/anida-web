@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manual Back End y Manejo · ANIDA 2.0 — Secano Costero</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f7f4eb;
+        --ivory: #fffdf9;
+        --border: #e2dac8;
+        --forest: #1b362d;
+        --forest-soft: #24473c;
+        --terracotta: #8c5a3c;
+        --gold: #c8a642;
+        --gold-soft: #e7d598;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--paper);
+        color: var(--forest);
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1, h2, h3, h4, .serif {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        letter-spacing: -0.01em;
+      }
+
+      .top-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(27, 54, 45, 0.96);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid rgba(200, 166, 66, 0.38);
+        color: var(--ivory);
+        padding: 0.75rem 1.25rem;
+      }
+
+      .top-toolbar-inner {
+        max-width: 1020px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
+      .brand-kicker {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold-soft);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 0.75rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid rgba(200, 166, 66, 0.45);
+        transition: background-color 150ms ease;
+      }
+
+      .btn-gold {
+        background: var(--gold);
+        color: var(--forest);
+        border-color: var(--gold);
+      }
+
+      .btn-gold:hover {
+        background: #d6b656;
+      }
+
+      .btn-outline {
+        background: rgba(255, 253, 249, 0.08);
+        color: var(--ivory);
+      }
+
+      .btn-outline:hover {
+        background: rgba(255, 253, 249, 0.16);
+      }
+
+      .page-wrap {
+        max-width: 1020px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+
+      .hero-card {
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.5rem;
+        padding: 2.25rem 2rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(27, 54, 45, 0.04);
+      }
+
+      .hero-card::before {
+        content: "";
+        position: absolute;
+        inset: 10px;
+        border: 1px solid rgba(200, 166, 66, 0.35);
+        border-radius: 1.1rem;
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+        margin: 0 0 0.45rem;
+      }
+
+      .hero-title {
+        font-size: clamp(2rem, 4vw, 3rem);
+        line-height: 1.08;
+        margin: 0 0 0.75rem;
+        color: var(--forest);
+      }
+
+      .hero-sub {
+        font-size: 0.96rem;
+        color: rgba(27, 54, 45, 0.8);
+        max-width: 74ch;
+        margin: 0 0 1.4rem;
+      }
+
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.8rem;
+        color: rgba(27, 54, 45, 0.75);
+      }
+
+      .toc-card {
+        margin-top: 1.5rem;
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.25rem;
+        padding: 1.25rem 1.5rem;
+      }
+
+      .toc-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 0.5rem 1.25rem;
+        margin-top: 0.75rem;
+      }
+
+      .toc-link {
+        color: var(--forest);
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 500;
+        padding: 0.3rem 0;
+        border-bottom: 1px dashed transparent;
+      }
+
+      .toc-link:hover {
+        color: var(--terracotta);
+        border-bottom-color: var(--gold);
+      }
+
+      .section-card {
+        margin-top: 1.5rem;
+        background: var(--ivory);
+        border: 1px solid var(--border);
+        border-radius: 1.35rem;
+        padding: 1.75rem;
+      }
+
+      .section-num {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--terracotta);
+      }
+
+      .section-title {
+        font-size: 1.85rem;
+        margin: 0.2rem 0 0.9rem;
+        color: var(--forest);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.55rem;
+      }
+
+      h3.sub-title {
+        font-size: 1.32rem;
+        margin: 1.35rem 0 0.5rem;
+        color: var(--forest);
+      }
+
+      p {
+        margin: 0.45rem 0 0.85rem;
+        font-size: 0.92rem;
+        color: rgba(27, 54, 45, 0.86);
+      }
+
+      ul, ol {
+        margin: 0.35rem 0 1rem;
+        padding-left: 1.25rem;
+        font-size: 0.9rem;
+        color: rgba(27, 54, 45, 0.86);
+      }
+
+      li {
+        margin-bottom: 0.38rem;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1rem;
+        margin: 0.75rem 0;
+      }
+
+      .info-box {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        padding: 1rem 1.15rem;
+      }
+
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+        margin: 0.9rem 0 1.25rem;
+      }
+
+      .stat-card {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 0.9rem;
+        padding: 0.75rem 0.9rem;
+      }
+
+      .stat-card .stat-label {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--terracotta);
+      }
+
+      .stat-card .stat-value {
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: 1.65rem;
+        font-weight: 700;
+        line-height: 1.15;
+        color: var(--forest);
+        margin-top: 0.15rem;
+      }
+
+      .info-box h4 {
+        margin: 0 0 0.4rem;
+        font-size: 1.12rem;
+        color: var(--forest);
+      }
+
+      .callout {
+        margin: 1rem 0;
+        padding: 0.95rem 1.15rem;
+        border-radius: 0.95rem;
+        border-left: 4px solid var(--gold);
+        background: #f8f2df;
+        font-size: 0.88rem;
+        color: var(--forest);
+      }
+
+      .callout-warn {
+        border-left-color: var(--terracotta);
+        background: #f6ebe3;
+      }
+
+      .step-pill {
+        display: inline-block;
+        padding: 0.1rem 0.5rem;
+        border-radius: 0.45rem;
+        background: var(--forest);
+        color: var(--gold-soft);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        margin-right: 0.35rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.85rem 0 1.1rem;
+        font-size: 0.82rem;
+      }
+
+      th {
+        text-align: left;
+        background: var(--forest);
+        color: var(--ivory);
+        font-weight: 600;
+        padding: 0.6rem 0.75rem;
+      }
+
+      th:first-child {
+        border-top-left-radius: 0.55rem;
+      }
+
+      th:last-child {
+        border-top-right-radius: 0.55rem;
+      }
+
+      td {
+        padding: 0.55rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      tr:nth-child(even) td {
+        background: rgba(247, 244, 235, 0.55);
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.82em;
+        background: rgba(27, 54, 45, 0.07);
+        padding: 0.12rem 0.35rem;
+        border-radius: 0.35rem;
+        color: var(--forest);
+      }
+
+      .footer-note {
+        text-align: center;
+        margin-top: 2rem;
+        font-size: 0.78rem;
+        color: rgba(27, 54, 45, 0.62);
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+        }
+        .top-toolbar {
+          display: none !important;
+        }
+        .page-wrap {
+          padding: 0;
+          max-width: none;
+        }
+        .hero-card,
+        .toc-card,
+        .section-card {
+          box-shadow: none;
+          break-inside: avoid-page;
+          border-color: #d6ceb8;
+        }
+        a {
+          color: inherit;
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-toolbar">
+      <div class="top-toolbar-inner">
+        <div class="brand-lockup">
+          <svg width="30" height="30" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M 78.5,20.0 A 44,44 0 1,1 45.0,19.2" stroke="#fffdf9" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M 23.0,78.0 A 40.5,40.5 0 0,1 26.0,34.0" stroke="#fffdf9" stroke-width="1.5" stroke-opacity="0.72" stroke-linecap="round"/>
+            <path d="M 97.0,44.0 A 40.5,40.5 0 0,1 89.0,86.0" stroke="#fffdf9" stroke-width="1.5" stroke-opacity="0.72" stroke-linecap="round"/>
+            <g transform="translate(34 35) scale(0.39)">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M46.5,0.1Q48.9,0.0 53.0,0.1Q57.0,0.2 57.2,0.6Q57.5,0.9 60.5,1.0Q63.5,1.1 64.0,1.5Q64.5,1.9 69.0,2.5Q73.5,3.1 75.7,4.2Q77.9,5.3 81.3,9.2Q84.7,13.1 86.3,17.3Q87.9,21.5 88.5,25.0Q89.1,28.5 90.0,30.5Q90.9,32.5 91.5,36.0Q92.1,39.5 93.0,41.5Q93.9,43.5 94.5,47.0Q95.1,50.5 96.0,52.5Q96.9,54.5 97.5,58.0Q98.1,61.5 99.0,63.5Q99.9,65.5 100.0,67.0Q100.1,68.5 101.0,70.5Q101.9,72.5 102.0,74.0Q102.1,75.5 103.0,77.5Q103.9,79.5 104.0,80.9Q104.0,82.3 106.0,87.9Q107.9,93.5 108.0,95.0Q108.1,96.5 109.5,100.0Q110.9,103.5 111.0,105.0Q111.1,106.5 112.5,110.0Q113.9,113.5 114.0,115.0Q114.1,116.5 117.0,125.5Q120.0,134.4 122.7,139.2Q125.3,143.9 128.5,147.0Q131.7,150.1 132.3,151.3Q132.9,152.5 132.9,153.7Q133.0,154.9 132.3,156.4Q131.7,157.9 130.6,158.9Q129.4,159.9 116.7,159.4Q103.9,159.0 99.2,159.1Q94.5,159.1 94.1,159.5Q93.7,159.9 92.3,159.9Q90.9,160.0 88.0,159.3Q85.1,158.7 84.6,158.1Q84.1,157.5 84.1,154.5Q84.1,151.5 86.5,148.5Q88.9,145.5 89.5,143.8Q90.0,142.2 90.0,140.5Q90.0,138.8 89.0,136.1Q88.0,133.3 88.0,131.9Q87.9,130.5 87.0,128.5Q86.1,126.5 85.5,123.0Q84.9,119.5 84.0,117.5Q83.1,115.5 82.5,112.0Q81.9,108.5 80.7,105.8Q79.4,103.0 74.9,105.5Q70.4,108.0 61.2,110.7Q52.1,113.3 49.6,114.8Q47.1,116.3 45.0,118.3Q43.0,120.4 42.1,121.2Q41.3,122.1 41.1,123.0Q40.9,123.9 40.1,124.6Q39.3,125.3 39.5,125.5Q39.7,125.7 41.4,124.0Q43.1,122.3 47.8,120.2Q52.5,118.1 59.0,117.5Q65.5,116.9 66.0,116.5Q66.5,116.1 68.0,116.0Q69.5,115.9 71.1,115.0Q72.7,114.0 73.3,114.5Q74.0,115.1 72.3,118.5Q70.7,121.9 68.3,124.3Q65.9,126.7 63.7,127.8Q61.5,128.9 53.5,129.0Q45.5,129.1 44.3,129.7Q43.1,130.3 40.7,132.7Q38.3,135.1 37.2,137.8Q36.1,140.5 36.0,142.3Q36.0,144.2 38.5,147.8Q40.9,151.5 40.9,154.5Q40.9,157.5 40.4,158.1Q39.9,158.7 37.7,159.3Q35.5,160.0 34.4,159.9Q33.2,159.9 32.9,159.5Q32.5,159.1 28.4,159.1Q24.2,159.0 17.4,159.1Q10.5,159.1 10.2,159.5Q9.8,159.9 8.7,159.9Q7.6,160.0 7.0,159.6Q6.5,159.1 4.5,159.0Q2.5,158.9 1.4,157.9Q0.2,157.0 0.1,154.6Q0.0,152.1 1.1,150.2Q2.3,148.3 3.5,147.7Q4.7,147.0 8.2,142.9Q11.7,138.9 14.8,130.7Q17.9,122.5 18.0,121.0Q18.1,119.5 19.0,117.5Q19.9,115.5 20.0,114.0Q20.1,112.5 23.0,103.5Q25.9,94.5 26.5,91.0Q27.1,87.5 29.0,82.0Q30.9,76.5 31.5,73.0Q32.1,69.5 34.0,64.0Q35.9,58.5 36.0,57.1Q36.0,55.7 37.5,51.6Q38.9,47.5 40.5,40.0Q42.1,32.5 43.5,28.4Q45.0,24.2 45.4,21.8Q45.7,19.3 45.2,17.7Q44.7,16.1 42.4,12.8Q40.1,9.5 40.1,6.5Q40.1,3.5 42.0,1.9Q44.0,0.2 46.5,0.1ZM62.0,40.9Q61.2,40.3 60.7,40.9Q60.1,41.5 56.5,57.0Q52.9,72.5 52.0,74.5Q51.1,76.5 51.0,77.9Q51.0,79.3 50.5,79.9Q50.1,80.5 50.0,81.9Q50.0,83.3 49.5,83.9Q49.1,84.5 49.0,85.9Q49.0,87.3 48.5,87.9Q48.1,88.5 48.0,89.9Q48.0,91.3 47.5,91.9Q47.1,92.5 47.0,93.9Q47.0,95.3 45.0,102.2Q43.0,109.1 43.4,109.4Q43.7,109.7 48.4,106.6Q53.0,103.4 54.0,101.5Q54.9,99.5 55.0,94.0Q55.1,88.5 57.9,83.7Q60.7,78.9 61.4,76.8Q62.0,74.6 62.9,74.4Q63.7,74.2 64.2,74.7Q64.7,75.1 65.8,77.8Q66.9,80.5 66.9,86.5Q66.9,92.5 65.8,95.2Q64.7,97.9 62.0,101.3Q59.3,104.7 62.1,103.7Q64.9,102.7 68.8,100.3Q72.7,98.0 74.3,96.2Q75.9,94.5 76.0,91.7Q76.0,88.9 74.0,82.1Q72.0,75.3 72.0,73.9Q71.9,72.5 71.5,71.9Q71.0,71.3 71.0,69.9Q70.9,68.5 70.5,67.9Q70.0,67.3 70.0,65.9Q69.9,64.5 69.0,62.5Q68.1,60.5 67.5,57.0Q66.9,53.5 64.9,47.5Q62.9,41.5 62.0,40.9ZM82.5,58.8Q81.2,58.3 80.7,59.9Q80.1,61.5 80.1,67.5Q80.1,73.5 81.2,75.7Q82.3,77.9 83.0,78.5Q83.7,79.1 84.8,81.8Q85.9,84.5 85.5,87.5Q85.1,90.5 85.5,90.5Q85.9,90.5 86.0,89.3Q86.1,88.2 86.5,87.8Q86.9,87.5 87.0,84.2Q87.0,80.9 87.4,80.2Q87.8,79.6 87.4,79.0Q87.1,78.5 86.7,73.5Q86.2,68.4 87.0,68.8Q87.7,69.1 88.3,70.8Q88.9,72.5 89.2,76.7Q89.6,80.8 90.3,78.0Q91.0,75.2 91.0,73.3Q90.9,71.5 90.3,69.8Q89.7,68.1 88.7,66.1Q87.7,64.1 86.0,62.5Q84.3,60.9 84.0,60.1Q83.7,59.3 82.5,58.8Z" fill="#fffdf9"/>
+            </g>
+            <path d="M 55.2,31.2 L 54.4,35.6 M 60.4,30.8 L 61.0,35.6" stroke="#fffdf9" stroke-width="1.9" stroke-linecap="round"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M 39.5,32.6 C 45.2,30.0 49.5,26.3 53.5,21.3 C 56.8,16.7 60.0,12.5 64.2,12.0 C 67.2,11.6 69.5,13.0 70.9,14.8 L 76.6,15.5 L 71.4,18.2 C 71.3,22.0 69.0,26.4 64.9,29.3 C 61.6,31.5 56.8,32.3 51.4,32.5 C 47.0,32.7 43.0,33.3 39.5,32.6 Z M 67.45,15.2 A 1.45,1.45 0 1,0 64.55,15.2 A 1.45,1.45 0 1,0 67.45,15.2 Z M 48.2,28.8 C 53.6,27.2 58.2,24.6 61.4,21.5 C 62.0,20.9 62.9,21.8 62.2,22.5 C 58.8,25.8 54.0,28.5 48.5,30.1 C 47.8,30.3 47.5,29.0 48.2,28.8 Z" fill="#fffdf9"/>
+          </svg>
+          <div class="brand-kicker">ANIDA 2.0 · MANUAL OPERATIVO Y TÉCNICO</div>
+        </div>
+        <div class="toolbar-actions">
+          <a class="btn btn-outline" href="/docs/manual-frontend-anida.html">Ver Manual Front End</a>
+          <button class="btn btn-outline" type="button" onclick="downloadSelf('html')">Descargar HTML</button>
+          <button class="btn btn-outline" type="button" onclick="downloadSelf('doc')">Descargar Word (.doc)</button>
+          <button class="btn btn-gold" type="button" onclick="window.print()">
+            Imprimir / Guardar PDF
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-wrap">
+      <section class="hero-card">
+        <p class="eyebrow">ARQUITECTURA DE SERVIDOR, CURADURÍA Y GESTIÓN DE TALLER</p>
+        <h1 class="hero-title">Manual del Sitio Back End · ANIDA 2.0</h1>
+        <p class="hero-sub">
+          Guía detallada de funcionamiento del servidor Express, persistencia de datos en disco,
+          acceso al panel oculto de curaduría, gestión de piezas NFC/QR por lotes, bloqueo de
+          exclusividad ante curiosos, métricas de coleccionistas, APIs públicas y mantenimiento.
+        </p>
+        <div class="meta-row">
+          <span><strong>Servidor:</strong> Node.js + Express (<code>server.ts</code>) en puerto <code>3000</code></span>
+          <span><strong>Persistencia:</strong> <code>.anida-store.json</code> + carpeta <code>.anida-sessions/</code></span>
+          <span><strong>IA Visual:</strong> Google GenAI (<code>gemini-4-hydrogen</code>) vía <code>GEMINI_API_KEY</code></span>
+        </div>
+      </section>
+
+      <nav class="toc-card" aria-label="Índice del documento">
+        <div class="section-num">ÍNDICE DE CONTENIDOS</div>
+        <div class="toc-grid">
+          <a class="toc-link" href="#estado-vivo">00 · Estado Vivo Sincronizado del Servidor</a>
+          <a class="toc-link" href="#servidor">01 · Arquitectura del Servidor y Persistencia</a>
+          <a class="toc-link" href="#acceso">02 · Cómo Entrar al Panel Oculto de Curaduría</a>
+          <a class="toc-link" href="#modulos">03 · Manejo de las 5 Pestañas Administrativas</a>
+          <a class="toc-link" href="#lotes">04 · Lotes, Seguridad NTAG215/QR y Exclusividad</a>
+          <a class="toc-link" href="#api">05 · Mapa Completo de Endpoints HTTP</a>
+          <a class="toc-link" href="#operacion">06 · Seguridad, Respaldos y Manejo Adecuado</a>
+        </div>
+      </nav>
+
+      <!-- ANIDA_LIVE_SNAPSHOT_START -->
+      <!-- El servidor inyecta aquí automáticamente los contadores, lotes, catálogo y taller vigentes -->
+      <!-- ANIDA_LIVE_SNAPSHOT_END -->
+
+      <!-- 01 -->
+      <section id="servidor" class="section-card">
+        <div class="section-num">SECCIÓN 01</div>
+        <h2 class="section-title">Arquitectura del Servidor y Almacenamiento</h2>
+        <p>
+          El Back End está unificado en un único punto de entrada (<code>server.ts</code>) con
+          <strong>Express</strong> escuchando en el puerto <code>3000</code> (límite JSON de
+          <code>25 MB</code> para soportar fotografías y audios WAV grabados en terreno).
+        </p>
+
+        <div class="grid-2">
+          <div class="info-box">
+            <h4>Modos de Ejecución</h4>
+            <ul>
+              <li><strong>Desarrollo (<code>npm run dev</code>):</strong> Monta <code>vite.middlewares</code> directamente en Express con HMR desactivado para estabilidad.</li>
+              <li><strong>Producción (<code>npm run build</code> + <code>npm start</code>):</strong> Sirve los archivos compilados desde <code>/dist</code> y atiende toda la API REST en la misma dirección, sin problemas de CORS.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>Persistencia Atómica en Disco</h4>
+            <ul>
+              <li><strong><code>.anida-store.json</code>:</strong> Guarda de forma atómica (archivo temporal + renombre) todas las piezas/tokens, lotes, coleccionistas, métricas de escaneos, overrides de especies, contacto del taller, sesiones bioacústicas y avistamientos en terreno.</li>
+              <li><strong><code>.anida-sessions/&lt;ID&gt;.wav</code>:</strong> Carpeta donde se escriben físicamente los archivos WAV reales de las escuchas guardadas en línea.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>Importante sobre multimedia subida manualmente:</strong> Las láminas <code>.svg</code> o
+          audios <code>.mp3</code> cargados en vivo vía <code>admin-upload-media</code> se guardan en el mapa en
+          memoria <code>UPLOADED_MEDIA</code> mientras el proceso esté encendido. Para archivos permanentes tras
+          reinicios del servidor, lo recomendable es alojarlos en el bucket externo (R2) o en <code>/public</code> y
+          referenciar su URL.
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section id="acceso" class="section-card">
+        <div class="section-num">SECCIÓN 02</div>
+        <h2 class="section-title">Acceso al Panel Administrativo Oculto</h2>
+        <p>
+          Para mantener la experiencia pública completamente limpia y editorial, el módulo
+          <strong>Gestión Visual de ANIDA</strong> (<code>AdminModal</code>) permanece oculto para los
+          visitantes. El equipo curador dispone de <strong>cuatro vías de apertura</strong>:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Método de Apertura</th>
+              <th>Cómo realizarlo</th>
+              <th>Cuándo conviene usarlo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Atajo de teclado</strong></td>
+              <td>Presionar <code>Ctrl + Shift + A</code> (o Cmd en Mac).</td>
+              <td>Trabajo rápido desde escritorio en el taller.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Triple toque en pie de página</strong></td>
+              <td>Tocar <strong>3 veces seguidas</strong> sobre el texto del pie: <em>"ANIDA · Cuaderno Naturalista del Secano Costero..."</em>.</td>
+              <td>Acceso discreto en teléfonos o tablets sin escribir nada.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Pulsación larga en el logo</strong></td>
+              <td>Mantener presionado el emblema/logotipo ANIDA durante <code>0,75 segundos</code>.</td>
+              <td>Alternativa táctil rápida desde la cabecera.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Parámetro en URL</strong></td>
+              <td>Entrar a <code>/?admin=1</code> o <code>/#admin</code>.</td>
+              <td>Marcador privado guardado en el navegador del curador.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 class="sub-title">Autenticación con Clave Maestra</h3>
+        <p>
+          Al abrir el panel, el servidor exige validar la clave maestra mediante <code>POST /api?action=admin-auth</code>
+          (comparando con la variable de entorno <code>ANIDA_ADMIN_KEY</code>; si no se define, usa por defecto
+          <code>ANIDA-CURADOR-2026</code>). Todas las rutas administrativas posteriores verifican la cabecera HTTP
+          <code>x-admin-key</code> y responden <code>403</code> si es incorrecta. La sesión queda guardada únicamente
+          en <code>sessionStorage</code> mientras la pestaña siga abierta y puede cerrarse al instante con el botón
+          <strong>Bloquear</strong>.
+        </p>
+      </section>
+
+      <!-- 03 -->
+      <section id="modulos" class="section-card">
+        <div class="section-num">SECCIÓN 03</div>
+        <h2 class="section-title">Manejo Paso a Paso de las 5 Pestañas del Back End</h2>
+
+        <h3 class="sub-title"><span class="step-pill">PESTAÑA 1</span> Validar Piezas</h3>
+        <ul>
+          <li>Muestra el inventario completo agrupado por especie y filtrable por <strong>Estado</strong> (<em>Disponible</em>, <em>Pendiente</em>, <em>Validado</em>), <strong>Categoría de lote</strong> o búsqueda por token / álbum.</li>
+          <li><strong>Generación rápida (1 clic):</strong> Permite emitir al instante un nuevo token para una especie eligiendo el lote de destino.</li>
+          <li><strong>Grabación NFC directa (Android Chrome):</strong> El botón NFC escribe la URL <code>https://tu-dominio/?token=CODIGO</code> directamente en etiquetas físicas <strong>NTAG215</strong> mediante <em>Web NFC API</em>.</li>
+          <li><strong>Tarjeta QR compuesta:</strong> Genera y descarga una tarjeta PNG lista para imprimir con borde dorado, nombre de especie, token y PIN alfanumérico (<code>ANIDA-QR-&lt;CODIGO&gt;.png</code>).</li>
+          <li><strong>Acciones de control:</strong> Validar manualmente asignando un álbum, <strong>Liberar</strong> (devolver una pieza validada a estado <em>Disponible</em>) o <strong>Eliminar</strong>.</li>
+        </ul>
+
+        <h3 class="sub-title"><span class="step-pill">PESTAÑA 2</span> Agregar / Editar Especie (Compositor SVG y Ficha)</h3>
+        <ul>
+          <li>Permite editar cualquiera de las 34 especies base o <strong>crear nuevas especies</strong> con ID único (ej. <code>ANIDA-35</code>).</li>
+          <li><strong>Compositor Visual en vivo (<code>SvgPlateCompositor</code>):</strong> Regula las coordenadas exactas sobre la lámina vectorial: <code>tt</code> (posición del encabezado superior, 60–200), <code>bt</code> (altura caja de texto inferior, 780–1150), <code>bw</code> (ancho del bloque de texto, 540–860), <code>sc</code> (tamaño tipográfico, 20–36) y <code>hideText</code> (ocultar textos sobre la ilustración).</li>
+          <li><strong>Ficha científica del reverso:</strong> Edita nombre común, nombre científico, serie taxonómica (<em>Aves</em>, <em>Mamíferos</em>, <em>Reptiles</em>, <em>Anfibios</em>), estado UICN (<code>LC</code>, <code>NT</code>, <code>VU</code>), hábitat, dieta, comportamiento, rasgo clave y localidades del corredor.</li>
+          <li><strong>Carga de activos:</strong> Permite adjuntar archivos <code>.svg</code> y <code>.mp3</code> o enlazar URLs externas.</li>
+        </ul>
+
+        <h3 class="sub-title"><span class="step-pill">PESTAÑA 3</span> Crear Códigos QR y Gestión de Lotes</h3>
+        <ul>
+          <li><strong>Tres alcances de desbloqueo por token:</strong>
+            <ol>
+              <li><em>1 Especie:</em> Token individual asociado a una lámina física (solo admite un coleccionista propietario salvo recuperación con su código de álbum).</li>
+              <li><em>Pack Multi-especie:</em> Selecciona varias láminas específicas bajo un solo token (ideal para libretas temáticas o salidas guiadas).</li>
+              <li><em>Colección Completa:</em> Desbloquea todo el catálogo vigente (como el pase <code>ANIDA2026</code>).</li>
+            </ol>
+          </li>
+          <li><strong>Emisión por lotes (1 a 50 unidades):</strong> Genera códigos únicos con prefijo del lote y PIN alfanumérico aleatorio de 4 caracteres sin caracteres confusos (excluye O, 0, I, 1), o token/PIN personalizado cuando la cantidad es 1.</li>
+          <li><strong>Lotes personalizados:</strong> Además de los 9 lotes base, permite crear o eliminar prefijos propios clasificándolos en 5 categorías estratégicas.</li>
+        </ul>
+
+        <h3 class="sub-title"><span class="step-pill">PESTAÑA 4</span> Métricas, Trazabilidad y Sincronización</h3>
+        <ul>
+          <li><strong>KPIs de inventario y conversión:</strong> Total de especies, piezas emitidas vs. validadas, porcentaje de conversión, escaneos acumulados, promedio de láminas por álbum y alertas de especies con stock <em>Disponible</em> en cero.</li>
+          <li><strong>Monitor de retorno comercial:</strong> Mide cuántos coleccionistas que iniciaron con una pieza <em>Familiar</em>, <em>Promocional</em>, <em>Asociada</em> o de <em>Operador</em> volvieron luego a validar piezas de lote <em>Comercial</em>.</li>
+          <li><strong>Directorio de coleccionistas:</strong> Búsqueda por código <code>ANIDA-XXXX</code>, nombre, correo, WhatsApp o especies desbloqueadas.</li>
+          <li><strong>Exportación CSV y sincronización:</strong> Descarga reportes en CSV de especies, códigos y coleccionistas, y consolida los avistamientos de campo mediante <code>admin-sync</code>.</li>
+        </ul>
+
+        <h3 class="sub-title"><span class="step-pill">PESTAÑA 5</span> Contacto y Mapa del Taller</h3>
+        <ul>
+          <li>Configura el número de WhatsApp oficial, correo de contacto, Instagram, descripción del sector (ej. <em>Sector Pañul</em>) y las coordenadas exactas del taller.</li>
+          <li>Incluye buscador de direcciones (Nominatim) y mapa interactivo con clic directo y marcador arrastrable que actualiza inmediatamente el pin mostrado en la pestaña pública <em>Territorio</em>.</li>
+        </ul>
+      </section>
+
+      <!-- 04 -->
+      <section id="lotes" class="section-card">
+        <div class="section-num">SECCIÓN 04</div>
+        <h2 class="section-title">Lotes, Seguridad NTAG215/QR y Reglas Anticuriosos</h2>
+        <p>
+          El servidor trabaja coordinado con el navegador para proteger cada pieza física cuando es
+          escaneada por un curioso o por su comprador final:
+        </p>
+
+        <ul>
+          <li><strong>Separación Token vs. PIN:</strong> La URL grabada en un chip <strong>NTAG215 (NFC)</strong> o en un <strong>QR</strong> solo contiene <code>/?token=CODIGO</code>. El <strong>PIN alfanumérico</strong> (4 a 8 caracteres) nunca viaja en el enlace público ni es devuelto por <code>inspect-token</code>; permanece impreso dentro de la pieza entregada al cliente.</li>
+          <li><strong>Inspección sin consumo (<code>GET inspect-token</code> + <code>POST track-scan</code>):</strong> Cuando un curioso acerca su teléfono al chip NFC o escanea el QR, el servidor suma <code>+1</code> en <code>scans</code> y responde solo el estado y la especie, mientras el navegador borra la URL del historial en milisegundos y abre la ventana temporal de 3 minutos. La pieza sigue <code>Disponible</code> sin gastarse.</li>
+          <li><strong>Bloqueo de propiedad única (<code>409 Conflict</code> en <code>POST unlock</code>):</strong> Para piezas individuales (<code>plates.length === 1</code>), una vez que el comprador valida con su PIN y recibe su código de álbum (<code>ANIDA-XXXX</code>), el servidor rechaza con error <code>409</code> cualquier intento de reclamarla desde otro álbum distinto.</li>
+        </ul>
+
+        <h3 class="sub-title">Categorías Estratégicas de Lotes</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>ID / Prefijo Base</th>
+              <th>Categoría</th>
+              <th>Propósito en Terreno</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>LOT-ANIDA</code> (<code>ANIDA</code>)</td><td>Comercial</td><td>Venta directa de piezas y láminas del taller.</td></tr>
+            <tr><td><code>LOT-CIRUELOS</code> / <code>LOT-PROMO</code></td><td>Promocional</td><td>Pilotos educativos (Colegio Ciruelos), prensa y difusión.</td></tr>
+            <tr><td><code>LOT-FAMILIA</code> (<code>FAMILIA</code>)</td><td>Familiar</td><td>Regalos familiares y autopromoción trazable.</td></tr>
+            <tr><td><code>LOT-SURF</code> / <code>LOT-ALIANZA</code></td><td>Asociado</td><td>Escuelas de surf en Punta de Lobos, hoteles y alianzas locales.</td></tr>
+            <tr><td><code>LOT-HUMEDAL</code> / <code>LOT-PLAYA</code> / <code>LOT-GUIA</code></td><td>Operador Turístico</td><td>Miradores de Cáhuil/Barrancas, playas y guías turísticos.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 05 -->
+      <section id="api" class="section-card">
+        <div class="section-num">SECCIÓN 05</div>
+        <h2 class="section-title">Referencia Completa de Endpoints HTTP</h2>
+
+        <h3 class="sub-title">Rutas Públicas (Front End y Compartición)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Método y Ruta</th>
+              <th>Función</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api?action=album&amp;offset=0&amp;limit=7</code></td><td>Entrega paginada del archivo de especies con overrides aplicados.</td></tr>
+            <tr><td><code>GET /api?action=contact-config</code></td><td>Devuelve datos públicos de contacto y coordenadas del taller.</td></tr>
+            <tr><td><code>GET /api?action=inspect-token&amp;token=CODE</code></td><td>Verifica si una pieza existe, su estado y si ya pertenece a un álbum (sin exponer el PIN).</td></tr>
+            <tr><td><code>GET /api?action=download-plate&amp;id=ANIDA-06</code></td><td>Descarga la lámina vectorial SVG limpia (validando origen R2 o local).</td></tr>
+            <tr><td><code>GET /api?action=download-manual&amp;doc=frontend|backend</code></td><td>Descarga directa del manual Front End o Back End como archivo adjunto HTML.</td></tr>
+            <tr><td><code>POST /api?action=track-scan</code></td><td>Registra lectura QR/NFC por token o visita a especie.</td></tr>
+            <tr><td><code>POST /api?action=unlock</code></td><td>Valida <code>token + pin</code>, desbloquea láminas y crea/actualiza código <code>ANIDA-XXXX</code>.</td></tr>
+            <tr><td><code>POST /api?action=recover-album</code></td><td>Restaura todas las láminas asociadas a un código de álbum existente.</td></tr>
+            <tr><td><code>GET / POST /api/sightings</code></td><td>Lista y publica hallazgos georreferenciados (con foto opcional y/o sesión de audio).</td></tr>
+            <tr><td><code>GET / POST / DELETE /api/sound-sessions</code></td><td>Biblioteca pública de escuchas bioacústicas grabadas (WAV + marcadores).</td></tr>
+            <tr><td><code>GET /api/sound-sessions/:id/audio</code></td><td>Entrega el archivo <code>.wav</code> de una escucha con caché inmutable.</td></tr>
+            <tr><td><code>POST /api/identify-photo</code></td><td>Identifica fauna silvestre desde una foto usando <code>gemini-4-hydrogen</code> y el catálogo ANIDA.</td></tr>
+          </tbody>
+        </table>
+
+        <h3 class="sub-title">Rutas Administrativas (Requieren cabecera <code>x-admin-key</code>)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Acción en <code>/api?action=...</code></th>
+              <th>Operación</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>POST admin-auth</code></td><td>Valida la clave maestra ingresada en el acceso del panel.</td></tr>
+            <tr><td><code>GET admin-summary</code> / <code>admin-catalog</code> / <code>admin-metrics</code> / <code>admin-sightings</code></td><td>Cargan inventario completo de tokens, lotes, catálogo editable, KPIs y avistamientos.</td></tr>
+            <tr><td><code>POST admin-create-batch</code> / <code>admin-create-code</code></td><td>Emiten de 1 a 50 tokens nuevos con PIN y lote asignado.</td></tr>
+            <tr><td><code>POST admin-piece-action</code> / <code>admin-revoke-code</code></td><td>Validan manualmente, liberan a disponible o eliminan tokens.</td></tr>
+            <tr><td><code>POST admin-save-species</code> / <code>admin-save-layout</code> / <code>admin-delete-species</code></td><td>Crean, editan, ajustan composición SVG o eliminan especies del catálogo.</td></tr>
+            <tr><td><code>POST admin-upload-media</code></td><td>Carga archivos SVG/MP3 temporales en memoria del servidor.</td></tr>
+            <tr><td><code>POST admin-save-lot</code> / <code>admin-delete-lot</code></td><td>Crean o eliminan definiciones de lotes personalizados.</td></tr>
+            <tr><td><code>POST admin-save-contact</code></td><td>Actualiza canales y pin del taller en el mapa.</td></tr>
+            <tr><td><code>POST admin-sync</code></td><td>Sincroniza avistamientos locales pendientes hacia la bitácora del servidor.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 06 -->
+      <section id="operacion" class="section-card">
+        <div class="section-num">SECCIÓN 06</div>
+        <h2 class="section-title">Manejo Adecuado, Seguridad y Respaldos</h2>
+
+        <div class="grid-2">
+          <div class="info-box">
+            <h4>Variables de Entorno Recomendadas</h4>
+            <ul>
+              <li><strong><code>ANIDA_ADMIN_KEY</code>:</strong> Reemplazar la clave por defecto (<code>ANIDA-CURADOR-2026</code>) por una clave privada propia desde la configuración de secretos antes de publicar.</li>
+              <li><strong><code>GEMINI_API_KEY</code>:</strong> Necesaria para habilitar la identificación fotográfica en <code>/api/identify-photo</code>.</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>Rutina de Respaldo del Taller</h4>
+            <ul>
+              <li>Descargar semanalmente los reportes CSV desde la pestaña <strong>Métricas</strong> y GeoJSON desde <strong>Territorio</strong>.</li>
+              <li>Respaldar periódicamente el archivo <code>.anida-store.json</code> y la carpeta <code>.anida-sessions/</code> antes de actualizar o desplegar nuevas versiones.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="sub-title">Protocolo Recomendado de Emisión en Taller</h3>
+        <ol>
+          <li><strong>Clasificar antes de generar:</strong> Selecciona primero el lote correcto (ej. <code>FAMILIA</code> para obsequios o <code>ANIDA</code> para venta) para no contaminar las métricas comerciales.</li>
+          <li><strong>Imprimir y verificar QR + PIN:</strong> Descarga la tarjeta PNG compuesta y guarda el archivo CSV del lote emitido como respaldo físico.</li>
+          <li><strong>Grabar NFC con URL sin PIN:</strong> Al grabar una etiqueta NTAG215 con <code>?token=CODIGO</code> (sin incrustar el PIN en el chip), garantizas que los curiosos solo vean el avance de 3 minutos sin rastro en su historial y únicamente el comprador con el PIN impreso pueda reclamar la propiedad del álbum.</li>
+          <li><strong>Probar una pieza de muestra:</strong> Escanea el QR en modo incógnito antes de distribuir una tirada completa para verificar la especie asignada y su lámina.</li>
+        </ol>
+      </section>
+
+      <p class="footer-note">
+        ANIDA 2.0 · Cuaderno Naturalista del Secano Costero · Documentación Back End y Operación
+      </p>
+    </main>
+
+    <script>
+      function downloadSelf(format) {
+        var html = '<!doctype html>\n' + document.documentElement.outerHTML;
+        var isDoc = format === 'doc';
+        var mime = isDoc ? 'application/msword;charset=utf-8' : 'text/html;charset=utf-8';
+        var filename = isDoc ? 'ANIDA-Manual-BackEnd.doc' : 'ANIDA-Manual-BackEnd.html';
+        var blob = new Blob([html], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+    </script>
+  </body>
+</html>

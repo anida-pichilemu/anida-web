@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --anida-paper: #f7f4eb;
+    --anida-ivory: #fffdf9;
+    --anida-border: #e2dac8;
+    --anida-forest: #1b362d;
+    --anida-terracotta: #8c5a3c;
+    --anida-gold: #c8a642;
+  }
+
+  html {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f7f4eb;
+    color: #1b362d;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif-editorial {
+    font-family: "Cormorant Garamond", Georgia, serif;
+  }
+}
+
+.font-serif-editorial {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-sans-ui {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* 3D Collectible Plate Flip Mechanics */
+.plate-perspective {
+  perspective: 1200px;
+}
+
+.plate-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.plate-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.plate-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.plate-face-back {
+  transform: rotateY(180deg);
+}
+
+.plate-protected {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@keyframes anidaSealStamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-10deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-anida-seal {
+  animation: anidaSealStamp 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate-card-inner {
+    transition-duration: 0.01ms;
+  }
+  .animate-anida-seal {
+    animation-duration: 0.01ms;
+  }
+}

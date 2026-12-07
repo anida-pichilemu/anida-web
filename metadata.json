@@ -1,0 +1,12 @@
+{
+  "name": "Remix Remix ANIDA 2.1 — Secano Costero",
+  "description": "Guía naturalista chilena y álbum interactivo de la biodiversidad del secano costero entre Ciruelos, Pañul, Alto Ramírez, Barrancas, Cáhuil, Punta de Lobos y Pichilemu.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

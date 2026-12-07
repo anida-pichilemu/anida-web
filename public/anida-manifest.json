@@ -1,0 +1,2316 @@
+{
+  "version": "2.0",
+  "corridor": "Ciruelos – Pañul – Alto Ramírez – Barrancas – Cáhuil – Punta de Lobos – Pichilemu",
+  "total": 34,
+  "species": [
+    {
+      "id": "ANIDA-01",
+      "plateNumber": "01",
+      "commonName": "Águila Chilena",
+      "scientificName": "Geranoaetus melanoleucus",
+      "localities": [
+        "Ciruelos",
+        "Alto Ramírez",
+        "Punta de Lobos"
+      ],
+      "biome": "Zonas de altura y quebradas del secano costero",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#3f4f5c",
+        "border": "rgba(63, 79, 92, 0.34)",
+        "softBg": "rgba(63, 79, 92, 0.06)",
+        "label": "Pizarra Granítica"
+      },
+      "imageUrl": "/src/assets/images/aguila_chilena_1796442429929.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/01%20AGUILA%20CHILENA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 937,
+        "bx": 82,
+        "bw": 836,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerText": "LÁMINA I - AVES",
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 804,
+            "y": 1164,
+            "w": 92,
+            "h": 152
+          }
+        ]
+      },
+      "taxonomy": {
+        "order": "Accipitriformes",
+        "family": "Accipitridae",
+        "genus": "Geranoaetus",
+        "species": "G. melanoleucus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Zonas de altura y quebradas del secano costero entre Ciruelos, Alto Ramírez y acantilados de Punta de Lobos.",
+      "diet": "Planea en corrientes térmicas buscando pequeños mamíferos, degús, cururos y lagartijas.",
+      "behavior": "Territorial, monógama y constructora de nidos masivos en riscos.",
+      "keyTrait": "Garras Poderosas",
+      "acoustic": {
+        "description": "Grito agudo y descendente emitido en planeo territorial sobre quebradas.",
+        "durationSec": 4.5,
+        "callType": "Reclamo territorial en vuelo",
+        "freqRangeHz": "2.1 – 4.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/01%20AGUILA%20CHILENA.mp3",
+        "synthPreset": "aguila"
+      },
+      "fieldNote": "Imponente ave rapaz de gran envergadura, plumaje grisáceo y pecho blanco listado.",
+      "unlockedByDefault": true,
+      "frontDescription": "Imponente ave rapaz de gran envergadura, plumaje grisáceo y pecho blanco listado. | Hábitat: Zonas de altura y quebradas del secano costero. | Alimentación: Planea en corrientes térmicas buscando pequeños mamíferos. | Comportamiento: Territorial, monógama y constructora de nidos masivos en riscos. | Rasgo clave: Garras Poderosas"
+    },
+    {
+      "id": "ANIDA-02",
+      "plateNumber": "02",
+      "commonName": "Canastero",
+      "scientificName": "Pseudasthenes humicola",
+      "localities": [
+        "Ciruelos",
+        "Pañul"
+      ],
+      "biome": "Matorrales secos y espinosos del centro de Chile entre Ciruelos y Pañul.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#7a5c43",
+        "border": "#7a5c4355",
+        "softBg": "#7a5c4310",
+        "label": "Espino Seco"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/02%20CANASTERO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 138,
+        "tx": 500,
+        "bt": 882,
+        "bx": 68,
+        "bw": 900,
+        "sc": 38,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.1,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 214,
+            "y": 1174,
+            "w": 202,
+            "h": 182
+          },
+          {
+            "x": 444,
+            "y": 1184,
+            "w": 182,
+            "h": 162
+          },
+          {
+            "x": 644,
+            "y": 1214,
+            "w": 212,
+            "h": 132
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Furnariidae",
+        "genus": "Pseudasthenes",
+        "species": "P. humicola"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales secos y espinosos del centro de Chile entre Ciruelos y Pañul.",
+      "diet": "Insectos y semillas que encuentra entre las ramas bajas.",
+      "behavior": "Salta en el suelo y construye nidos muy elaborados.",
+      "keyTrait": "Cola Rígida",
+      "acoustic": {
+        "description": "Salta en el suelo y construye nidos muy elaborados. Rasgo clave: Cola Rígida.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.9 – 5.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/02%20CANASTERO.mp3",
+        "synthPreset": "chincol"
+      },
+      "fieldNote": "Ave pequeña de tonos marrones que suele pasar desapercibida."
+    },
+    {
+      "id": "ANIDA-03",
+      "plateNumber": "03",
+      "commonName": "Cernícalo",
+      "scientificName": "Falco sparverius",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Pichilemu"
+      ],
+      "biome": "Campos abiertos, matorrales de Ciruelos y bordes costeros.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#a3482d",
+        "border": "#a3482d55",
+        "softBg": "#a3482d10",
+        "label": "Rufo Alar"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/03%20CERNICALO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 950,
+        "bx": 89,
+        "bw": 836,
+        "sc": 39,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 774,
+            "y": 1174,
+            "w": 152,
+            "h": 191
+          }
+        ]
+      },
+      "engravingVariant": "raptor",
+      "taxonomy": {
+        "order": "Falconiformes",
+        "family": "Falconidae",
+        "genus": "Falco",
+        "species": "F. sparverius"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Campos abiertos, matorrales de Ciruelos y bordes costeros.",
+      "diet": "Ratones, lagartijas e insectos cazados en vuelo estacionario.",
+      "behavior": "Realiza vuelos suspendidos en el aire (cernido) para divisar presas.",
+      "keyTrait": "Pico Curvo",
+      "acoustic": {
+        "description": "Realiza vuelos suspendidos en el aire (cernido) para divisar presas. Rasgo clave: Pico Curvo.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.6 – 5.3 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/03%20CERNICALO.mp3",
+        "synthPreset": "tiuque"
+      },
+      "fieldNote": "Pequeño halcón de colores vivos, con dorso rojizo y alas puntiagudas."
+    },
+    {
+      "id": "ANIDA-04",
+      "plateNumber": "04",
+      "commonName": "Chincol",
+      "scientificName": "Zonotrichia capensis",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Barrancas",
+        "Pichilemu"
+      ],
+      "biome": "Matorrales, jardines y bordes del secano",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#9a583a",
+        "border": "rgba(154, 88, 58, 0.34)",
+        "softBg": "rgba(154, 88, 58, 0.06)",
+        "label": "Canela Espino"
+      },
+      "imageUrl": "/src/assets/images/chincol_1796442429638.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/04%20CHINCOL%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 138,
+        "tx": 500,
+        "bt": 782,
+        "bx": 82,
+        "bw": 900,
+        "sc": 37,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 654,
+            "y": 1134,
+            "w": 272,
+            "h": 202
+          }
+        ]
+      },
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Passerellidae",
+        "genus": "Zonotrichia",
+        "species": "Z. capensis"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales, jardines, huertas de Pañul, cercos de Ciruelos y bordes costeros hacia Pichilemu.",
+      "diet": "Semillas, granos e insectos que busca picoteando en el suelo.",
+      "behavior": "Muy común y cantor, suele andar en parejas o pequeños grupos.",
+      "keyTrait": "Copete Puntiagudo",
+      "acoustic": {
+        "description": "Frase clara de dos notas silbadas seguidas por un trino rápido característico.",
+        "durationSec": 4.2,
+        "callType": "Canto dialectal matutino",
+        "freqRangeHz": "2.8 – 6.2 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/04%20CHINCOL.mp3",
+        "synthPreset": "chincol"
+      },
+      "fieldNote": "Pequeño pájaro de plumaje parduzco, con un llamativo copete y collar canela.",
+      "unlockedByDefault": true,
+      "frontDescription": "Pequeño pájaro de plumaje parduzco, con un llamativo copete y collar canela. | Hábitat: Matorrales, jardines, huertas de Pañul, cercos de Ciruelos y bordes costeros hacia Pichilemu. | Alimentación: Semillas, granos e insectos que busca picoteando en el suelo. | Comportamiento: Muy común y cantor, suele andar en parejas o pequeños grupos. | Rasgo clave: Copete Puntiagudo"
+    },
+    {
+      "id": "ANIDA-05",
+      "plateNumber": "05",
+      "commonName": "Chucao",
+      "scientificName": "Scelorchilus rubecula",
+      "localities": [
+        "Alto Ramírez",
+        "Ciruelos"
+      ],
+      "biome": "Quebradas húmedas de bosque esclerófilo relicto",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#b4532a",
+        "border": "rgba(180, 83, 42, 0.36)",
+        "softBg": "rgba(180, 83, 42, 0.06)",
+        "label": "Herrumbre de Sotobosque"
+      },
+      "imageUrl": "/src/assets/images/chucao_1796442429660.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/05%20CHUCAO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 853,
+        "bx": 86,
+        "bw": 900,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 494,
+            "y": 1144,
+            "w": 432,
+            "h": 212
+          }
+        ]
+      },
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Rhinocryptidae",
+        "genus": "Scelorchilus",
+        "species": "S. rubecula"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Suelos húmedos y densos de quebradas umbrías y bosque relicto en Alto Ramírez y quebradas costeras.",
+      "diet": "Invertebrados, insectos y pequeños frutos entre la hojarasca.",
+      "behavior": "Muy tímido pero de canto potente; corre velozmente entre matorrales.",
+      "keyTrait": "Patas Largas",
+      "acoustic": {
+        "description": "Secuencia sonora resonante y descendente que anuncia presencia en el sotobosque.",
+        "durationSec": 4,
+        "callType": "Vocalización territorial de quebrada",
+        "freqRangeHz": "0.9 – 2.6 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/05%20CHUCAO.mp3",
+        "synthPreset": "chucao"
+      },
+      "fieldNote": "Ave rechoncha de patas largas, lomo café y un babero rojizo inconfundible.",
+      "unlockedByDefault": true,
+      "frontDescription": "Ave rechoncha de patas largas, lomo café y un babero rojizo inconfundible. | Hábitat: Suelos húmedos y densos de quebradas umbrías y bosque relicto en Alto Ramírez y quebradas costeras. | Alimentación: Invertebrados, insectos y pequeños frutos entre la hojarasca. | Comportamiento: Muy tímido pero de canto potente; corre velozmente entre matorrales. | Rasgo clave: Patas Largas"
+    },
+    {
+      "id": "ANIDA-06",
+      "plateNumber": "06",
+      "commonName": "Cisne de Cuello Negro",
+      "scientificName": "Cygnus melancoryphus",
+      "localities": [
+        "Cáhuil",
+        "Barrancas"
+      ],
+      "biome": "Lagunas salobres y humedales costeros",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#23495d",
+        "border": "rgba(35, 73, 93, 0.34)",
+        "softBg": "rgba(35, 73, 93, 0.06)",
+        "label": "Azul Estuario"
+      },
+      "imageUrl": "/src/assets/images/cisne_cuello_negro_1796442429525.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/06%20CISNE%20DE%20CUELLO%20NEGRO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 948,
+        "bx": 57,
+        "bw": 900,
+        "sc": 35,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 754,
+            "y": 1254,
+            "w": 172,
+            "h": 111
+          }
+        ]
+      },
+      "taxonomy": {
+        "order": "Anseriformes",
+        "family": "Anatidae",
+        "genus": "Cygnus",
+        "species": "C. melancoryphus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Lagunas, esteros y humedales costeros de Cáhuil y Barrancas rodeados de totorales.",
+      "diet": "Vegetación acuática sumergida que alcanza con su largo cuello.",
+      "behavior": "Anda en parejas o pequeños grupos familiares; ave protegida.",
+      "keyTrait": "Cuello Negro",
+      "acoustic": {
+        "description": "Silbido suave y grave emitido en contacto grupal sobre la superficie del estuario.",
+        "durationSec": 4.4,
+        "callType": "Llamado de contacto en laguna",
+        "freqRangeHz": "0.6 – 1.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/06%20CISNE%20CUELLO%20NEGRO.mp3",
+        "synthPreset": "cisne"
+      },
+      "fieldNote": "Elegante ave acuática de cuerpo blanco y cuello negro, con carúncula roja.",
+      "unlockedByDefault": true,
+      "frontDescription": "Elegante ave acuática de cuerpo blanco y cuello negro, con carúncula roja. | Hábitat: Lagunas, esteros y humedales costeros de Cáhuil y Barrancas rodeados de totorales. | Alimentación: Vegetación acuática sumergida que alcanza con su largo cuello. | Comportamiento: Anda en parejas o pequeños grupos familiares; ave protegida. | Rasgo clave: Cuello Negro"
+    },
+    {
+      "id": "ANIDA-07",
+      "plateNumber": "07",
+      "commonName": "Coipo",
+      "scientificName": "Myocastor coypus",
+      "localities": [
+        "Cáhuil",
+        "Barrancas"
+      ],
+      "biome": "Orillas de esteros, laguna de Cáhuil y humedales de Barrancas.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#634a35",
+        "border": "#634a3555",
+        "softBg": "#634a3510",
+        "label": "Castaño Ribereño"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/07%20COIPO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 128,
+        "tx": 500,
+        "bt": 846,
+        "bx": 60,
+        "bw": 538,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 230,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 614,
+            "y": 1080,
+            "w": 312,
+            "h": 285
+          }
+        ]
+      },
+      "engravingVariant": "mammal",
+      "taxonomy": {
+        "order": "Rodentia",
+        "family": "Echimyidae",
+        "genus": "Myocastor",
+        "species": "M. coypus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Orillas de esteros, laguna de Cáhuil y humedales de Barrancas.",
+      "diet": "Tallos, raíces y vegetación acuática que corta con sus dientes.",
+      "behavior": "Excelente nadador, construye madrigueras en las riberas.",
+      "keyTrait": "Cola Semiacuática",
+      "acoustic": {
+        "description": "Excelente nadador, construye madrigueras en las riberas. Rasgo clave: Cola Semiacuática.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.4 – 1.6 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/07%20COIPO.mp3",
+        "synthPreset": "tagua"
+      },
+      "fieldNote": "Roedor semiacuático de gran tamaño, pelaje castaño y bigotes largos."
+    },
+    {
+      "id": "ANIDA-08",
+      "plateNumber": "08",
+      "commonName": "Cururo",
+      "scientificName": "Spalacopus cyanus",
+      "localities": [
+        "Ciruelos",
+        "Punta de Lobos",
+        "Pichilemu"
+      ],
+      "biome": "Praderas, matorrales arenosos y terrazas abiertas entre Ciruelos y Punta de Lobos.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#2f3437",
+        "border": "#2f343755",
+        "softBg": "#2f343710",
+        "label": "Azabache Subterráneo"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/08%20CURURO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 178,
+        "tx": 500,
+        "bt": 945,
+        "bx": 57,
+        "bw": 900,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 230,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 414,
+            "y": 1224,
+            "w": 192,
+            "h": 132
+          }
+        ]
+      },
+      "engravingVariant": "mammal",
+      "taxonomy": {
+        "order": "Rodentia",
+        "family": "Octodontidae",
+        "genus": "Spalacopus",
+        "species": "S. cyanus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Praderas, matorrales arenosos y terrazas abiertas entre Ciruelos y Punta de Lobos.",
+      "diet": "Tubérculos, bulbos y raíces bajo tierra.",
+      "behavior": "Vive en grandes colonias subterráneas; rara vez sale a la superficie.",
+      "keyTrait": "Garras Cavadoras",
+      "acoustic": {
+        "description": "Vive en grandes colonias subterráneas; rara vez sale a la superficie. Rasgo clave: Garras Cavadoras.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.2 – 3.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/08%20CURURO.mp3",
+        "synthPreset": "piden"
+      },
+      "fieldNote": "Roedor fosorial de pelaje negro azabache y cola corta."
+    },
+    {
+      "id": "ANIDA-09",
+      "plateNumber": "09",
+      "commonName": "Degú",
+      "scientificName": "Octodon degus",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Alto Ramírez"
+      ],
+      "biome": "Matorrales y laderas semiáridas del secano en Ciruelos, Pañul y Alto Ramírez.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#8c6943",
+        "border": "#8c694355",
+        "softBg": "#8c694310",
+        "label": "Pardo Secano"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/09%20DEG%C3%9A%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 897,
+        "bx": 68,
+        "bw": 900,
+        "sc": 37,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 230,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 434,
+            "y": 1184,
+            "w": 152,
+            "h": 142
+          },
+          {
+            "x": 574,
+            "y": 1214,
+            "w": 82,
+            "h": 82
+          }
+        ]
+      },
+      "engravingVariant": "mammal",
+      "taxonomy": {
+        "order": "Rodentia",
+        "family": "Octodontidae",
+        "genus": "Octodon",
+        "species": "O. degus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales y laderas semiáridas del secano en Ciruelos, Pañul y Alto Ramírez.",
+      "diet": "Hierbas, semillas y raíces que busca activamente de día.",
+      "behavior": "Muy sociable, vive en madrigueras comunitarias y es gran cavador.",
+      "keyTrait": "Cola en Pincel",
+      "acoustic": {
+        "description": "Muy sociable, vive en madrigueras comunitarias y es gran cavador. Rasgo clave: Cola en Pincel.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.2 – 6.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/09%20DEGU.mp3",
+        "synthPreset": "sietecolores"
+      },
+      "fieldNote": "Roedor diurno de cola larga y pelaje pardo, con grandes ojos oscuros."
+    },
+    {
+      "id": "ANIDA-10",
+      "plateNumber": "10",
+      "commonName": "Diuca",
+      "scientificName": "Diuca diuca",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Pichilemu"
+      ],
+      "biome": "Matorrales, huertas de Pañul y sectores poblados de Ciruelos y Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#5a6670",
+        "border": "#5a667055",
+        "softBg": "#5a667010",
+        "label": "Gris Alborada"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/10%20DIUCA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 997,
+        "bx": 82,
+        "bw": 900,
+        "sc": 39,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 170,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 734,
+            "y": 1084,
+            "w": 192,
+            "h": 132
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Thraupidae",
+        "genus": "Diuca",
+        "species": "D. diuca"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales, huertas de Pañul y sectores poblados de Ciruelos y Pichilemu.",
+      "diet": "Semillas e insectos que busca en el suelo.",
+      "behavior": "Muy común y madrugadora; suele cantar desde postes y cables.",
+      "keyTrait": "Garganta Blanca",
+      "acoustic": {
+        "description": "Muy común y madrugadora; suele cantar desde postes y cables. Rasgo clave: Garganta Blanca.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.5 – 5.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/10%20DIUCA.mp3",
+        "synthPreset": "loica"
+      },
+      "fieldNote": "Pequeño pájaro grisáceo con una mancha blanca en la garganta."
+    },
+    {
+      "id": "ANIDA-11",
+      "plateNumber": "11",
+      "commonName": "Diucón",
+      "scientificName": "Xolmis pyrope",
+      "localities": [
+        "Alto Ramírez",
+        "Ciruelos",
+        "Pañul"
+      ],
+      "biome": "Matorrales, bordes de quebradas en Alto Ramírez y campos de Ciruelos.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#6d3131",
+        "border": "#6d313155",
+        "softBg": "#6d313110",
+        "label": "Rubí de Percha"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/11%20DIUCON%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 868,
+        "bx": 79,
+        "bw": 900,
+        "sc": 39,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 180,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 394,
+            "y": 1184,
+            "w": 232,
+            "h": 172
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Tyrannidae",
+        "genus": "Xolmis",
+        "species": "X. pyrope"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales, bordes de quebradas en Alto Ramírez y campos de Ciruelos.",
+      "diet": "Insectos que atrapa al vuelo desde su posadero.",
+      "behavior": "Suele posarse en ramas expuestas y regresar siempre al mismo lugar.",
+      "keyTrait": "Ojo Rojo",
+      "acoustic": {
+        "description": "Suele posarse en ramas expuestas y regresar siempre al mismo lugar. Rasgo clave: Ojo Rojo.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.1 – 4.3 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/11%20DIUCON.mp3",
+        "synthPreset": "chincol"
+      },
+      "fieldNote": "Ave de tonos grises y blancos, con un inconfundible ojo rojo."
+    },
+    {
+      "id": "ANIDA-12",
+      "plateNumber": "12",
+      "commonName": "Fío-fío",
+      "scientificName": "Elaenia albiceps",
+      "localities": [
+        "Alto Ramírez",
+        "Pañul",
+        "Pichilemu"
+      ],
+      "biome": "Bosques esclerófilos, quebradas de Alto Ramírez y áreas arboladas.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#4c6645",
+        "border": "#4c664555",
+        "softBg": "#4c664510",
+        "label": "Oliva Estival"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/12%20FIU%20FIU%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 141,
+        "bt": 1070,
+        "bx": 72,
+        "bw": 900,
+        "sc": 40,
+        "ht": 30,
+        "headerX": 185,
+        "lineSpacing": 1.25,
+        "hideText": false
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Tyrannidae",
+        "genus": "Elaenia",
+        "species": "E. albiceps"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Bosques esclerófilos, quebradas de Alto Ramírez y áreas arboladas.",
+      "diet": "Frutos nativos e insectos entre el follaje.",
+      "behavior": "Llega en primavera para anidar; canto muy característico.",
+      "keyTrait": "Cresta Sutil",
+      "acoustic": {
+        "description": "Llega en primavera para anidar; canto muy característico. Rasgo clave: Cresta Sutil.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "3.0 – 5.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/12%20FIOFIO.mp3",
+        "synthPreset": "sietecolores"
+      },
+      "fieldNote": "Pájaro migratorio pequeño, de coloración oliva y cresta ligera."
+    },
+    {
+      "id": "ANIDA-13",
+      "plateNumber": "13",
+      "commonName": "Lagarto Llorón",
+      "scientificName": "Liolaemus chiliensis",
+      "localities": [
+        "Ciruelos",
+        "Barrancas",
+        "Punta de Lobos"
+      ],
+      "biome": "Zonas costeras y matorrales entre Ciruelos, Barrancas y Punta de Lobos.",
+      "series": "Reptiles",
+      "chromatic": {
+        "primary": "#5b6b3c",
+        "border": "#5b6b3c55",
+        "softBg": "#5b6b3c10",
+        "label": "Liquen Costero"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/13%20LAGARTO%20LLOR%C3%93N%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 912,
+        "bx": 72,
+        "bw": 900,
+        "sc": 34,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 220,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 484,
+            "y": 1224,
+            "w": 82,
+            "h": 102
+          }
+        ]
+      },
+      "engravingVariant": "reptile",
+      "taxonomy": {
+        "order": "Squamata",
+        "family": "Liolaemidae",
+        "genus": "Liolaemus",
+        "species": "L. chiliensis"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Zonas costeras y matorrales entre Ciruelos, Barrancas y Punta de Lobos.",
+      "diet": "Insectos, arañas y pequeños invertebrados.",
+      "behavior": "Al sentirse amenazado emite un sonido similar a un chillido breve.",
+      "keyTrait": "Piel Escamosa",
+      "acoustic": {
+        "description": "Al sentirse amenazado emite un sonido similar a un chillido breve. Rasgo clave: Piel Escamosa.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.8 – 4.2 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/14%20LAGARTO%20LLORON.mp3",
+        "synthPreset": "sietecolores"
+      },
+      "fieldNote": "Lagarto robusto de coloración variable y llamativa defensa."
+    },
+    {
+      "id": "ANIDA-14",
+      "plateNumber": "14",
+      "commonName": "Lagarto Nítido",
+      "scientificName": "Liolaemus nitidus",
+      "localities": [
+        "Punta de Lobos",
+        "Pichilemu",
+        "Cáhuil"
+      ],
+      "biome": "Rocas graníticas costeras de Punta de Lobos, dunas y matorrales de Pichilemu.",
+      "series": "Reptiles",
+      "chromatic": {
+        "primary": "#7e6d3b",
+        "border": "#7e6d3b55",
+        "softBg": "#7e6d3b10",
+        "label": "Bronce Granítico"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/14%20LAGARTO%20NITIDO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 968,
+        "bx": 82,
+        "bw": 900,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 220,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false
+      },
+      "engravingVariant": "reptile",
+      "taxonomy": {
+        "order": "Squamata",
+        "family": "Liolaemidae",
+        "genus": "Liolaemus",
+        "species": "L. nitidus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Rocas graníticas costeras de Punta de Lobos, dunas y matorrales de Pichilemu.",
+      "diet": "Insectos, pequeños artrópodos y ocasionalmente flores.",
+      "behavior": "Muy ágil, se asolea sobre roqueríos y se refugia en grietas.",
+      "keyTrait": "Escamas Brillantes",
+      "acoustic": {
+        "description": "Muy ágil, se asolea sobre roqueríos y se refugia en grietas. Rasgo clave: Escamas Brillantes.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.5 – 1.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/15%20LAGARTO%20NITIDO.mp3",
+        "synthPreset": "tagua"
+      },
+      "fieldNote": "Lagarto de escamas muy brillantes y colores que varían según el entorno."
+    },
+    {
+      "id": "ANIDA-15",
+      "plateNumber": "15",
+      "commonName": "Loica",
+      "scientificName": "Leistes loyca",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Barrancas",
+        "Punta de Lobos"
+      ],
+      "biome": "Praderas, campos y matorrales abiertos",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#9f2d2d",
+        "border": "rgba(159, 45, 45, 0.34)",
+        "softBg": "rgba(159, 45, 45, 0.06)",
+        "label": "Carmesí Pradera"
+      },
+      "imageUrl": "/src/assets/images/loica_1796442431542.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/15%20LOICA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 147,
+        "bt": 948,
+        "bx": 69,
+        "bw": 900,
+        "sc": 38,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 185,
+        "lineSpacing": 1.25,
+        "hideText": false
+      },
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Icteridae",
+        "genus": "Leistes",
+        "species": "L. loyca"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Praderas de secano, campos de Ciruelos, Pañul y terrazas abiertas de Punta de Lobos.",
+      "diet": "Semillas e insectos en el suelo.",
+      "behavior": "El macho canta desde postes o arbustos altos para marcar territorio.",
+      "keyTrait": "Pecho Rojo",
+      "acoustic": {
+        "description": "Canto aflautado y sostenido con inflexiones suaves ejecutado desde perchas altas.",
+        "durationSec": 4.1,
+        "callType": "Canto de percha en pradera",
+        "freqRangeHz": "2.2 – 5.1 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/16%20LOICA.mp3",
+        "synthPreset": "loica"
+      },
+      "fieldNote": "Ave de pecho rojo intenso en contraste con su dorso oscuro.",
+      "unlockedByDefault": true,
+      "frontDescription": "Ave de pecho rojo intenso en contraste con su dorso oscuro. | Hábitat: Praderas de secano, campos de Ciruelos, Pañul y terrazas abiertas de Punta de Lobos. | Alimentación: Semillas e insectos en el suelo. | Comportamiento: El macho canta desde postes o arbustos altos para marcar territorio. | Rasgo clave: Pecho Rojo"
+    },
+    {
+      "id": "ANIDA-16",
+      "plateNumber": "16",
+      "commonName": "Martín Pescador",
+      "scientificName": "Megaceryle torquata",
+      "localities": [
+        "Cáhuil",
+        "Barrancas"
+      ],
+      "biome": "Estero Nilahue, laguna de Cáhuil y cursos de agua limpia en Barrancas.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#2c5b75",
+        "border": "#2c5b7555",
+        "softBg": "#2c5b7510",
+        "label": "Azul Fluvial"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/16%20MARTIN%20PESCADOR%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 148,
+        "tx": 500,
+        "bt": 917,
+        "bx": 68,
+        "bw": 900,
+        "sc": 39,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 190,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 814,
+            "y": 1144,
+            "w": 112,
+            "h": 172
+          },
+          {
+            "x": 494,
+            "y": 1154,
+            "w": 262,
+            "h": 182
+          }
+        ]
+      },
+      "engravingVariant": "waterbird",
+      "taxonomy": {
+        "order": "Coraciiformes",
+        "family": "Alcedinidae",
+        "genus": "Megaceryle",
+        "species": "M. torquata"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Estero Nilahue, laguna de Cáhuil y cursos de agua limpia en Barrancas.",
+      "diet": "Peces que captura zambulléndose en el agua.",
+      "behavior": "Se posa en ramas sobre el agua y espera inmóvil a su presa.",
+      "keyTrait": "Pico Largo",
+      "acoustic": {
+        "description": "Se posa en ramas sobre el agua y espera inmóvil a su presa. Rasgo clave: Pico Largo.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.9 – 4.5 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/17%20MARTIN%20PESCADOR.mp3",
+        "synthPreset": "queltehue"
+      },
+      "fieldNote": "Ave robusta de plumaje azul grisáceo y gran pico negro."
+    },
+    {
+      "id": "ANIDA-17",
+      "plateNumber": "17",
+      "commonName": "Nuco",
+      "scientificName": "Asio flammeus",
+      "localities": [
+        "Cáhuil",
+        "Barrancas",
+        "Punta de Lobos"
+      ],
+      "biome": "Humedales de Cáhuil, vegas de Barrancas y pastizales costeros.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#8a6b44",
+        "border": "#8a6b4455",
+        "softBg": "#8a6b4410",
+        "label": "Paja Crepuscular"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/17%20NUCO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 1008,
+        "bx": 72,
+        "bw": 894,
+        "sc": 35,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 190,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 704,
+            "y": 1074,
+            "w": 222,
+            "h": 242
+          }
+        ]
+      },
+      "engravingVariant": "owl",
+      "taxonomy": {
+        "order": "Strigiformes",
+        "family": "Strigidae",
+        "genus": "Asio",
+        "species": "A. flammeus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Humedales de Cáhuil, vegas de Barrancas y pastizales costeros.",
+      "diet": "Roedores que caza volando bajo sobre la vegetación.",
+      "behavior": "Cazador crepuscular y nocturno, de vuelo silencioso.",
+      "keyTrait": "Alas Largas",
+      "acoustic": {
+        "description": "Cazador crepuscular y nocturno, de vuelo silencioso. Rasgo clave: Alas Largas.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.5 – 1.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/18%20NUCO.mp3",
+        "synthPreset": "cisne"
+      },
+      "fieldNote": "Búho de alas largas y coloración críptica, sin penachos notorios."
+    },
+    {
+      "id": "ANIDA-18",
+      "plateNumber": "18",
+      "commonName": "Pequén",
+      "scientificName": "Athene cunicularia",
+      "localities": [
+        "Ciruelos",
+        "Punta de Lobos",
+        "Pañul"
+      ],
+      "biome": "Zonas abiertas, terrazas secas de Ciruelos y laderas de Punta de Lobos.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#91743a",
+        "border": "#91743a55",
+        "softBg": "#91743a10",
+        "label": "Ocre Diurno"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/18%20PEQUEN%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 148,
+        "tx": 500,
+        "bt": 882,
+        "bx": 93,
+        "bw": 900,
+        "sc": 36,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 200,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 154,
+            "y": 1134,
+            "w": 312,
+            "h": 222
+          },
+          {
+            "x": 614,
+            "y": 1144,
+            "w": 192,
+            "h": 212
+          }
+        ]
+      },
+      "engravingVariant": "owl",
+      "taxonomy": {
+        "order": "Strigiformes",
+        "family": "Strigidae",
+        "genus": "Athene",
+        "species": "A. cunicularia"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Zonas abiertas, terrazas secas de Ciruelos y laderas de Punta de Lobos.",
+      "diet": "Insectos y roedores que caza en el suelo.",
+      "behavior": "Suele ser activo durante el día y vigila desde postes o montículos.",
+      "keyTrait": "Patas Largas",
+      "acoustic": {
+        "description": "Suele ser activo durante el día y vigila desde postes o montículos. Rasgo clave: Patas Largas.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.6 – 3.5 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/19%20PEQUEN.mp3",
+        "synthPreset": "pilpilen"
+      },
+      "fieldNote": "Búho pequeño de patas largas y ojos amarillos."
+    },
+    {
+      "id": "ANIDA-19",
+      "plateNumber": "19",
+      "commonName": "Perdiz Chilena",
+      "scientificName": "Nothoprocta perdicaria",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Alto Ramírez"
+      ],
+      "biome": "Matorrales secos, praderas y lomas de cultivo en Ciruelos y Pañul.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#836342",
+        "border": "#83634255",
+        "softBg": "#83634210",
+        "label": "Tierra de Loma"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/19%20PERD%C3%8DZ%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 158,
+        "tx": 500,
+        "bt": 895,
+        "bx": 82,
+        "bw": 900,
+        "sc": 32,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 185,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 614,
+            "y": 914,
+            "w": 312,
+            "h": 212
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Tinamiformes",
+        "family": "Tinamidae",
+        "genus": "Nothoprocta",
+        "species": "N. perdicaria"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales secos, praderas y lomas de cultivo en Ciruelos y Pañul.",
+      "diet": "Semillas e insectos que picotea en el suelo.",
+      "behavior": "Corre velozmente entre pastizales y prefiere escapar a pie.",
+      "keyTrait": "Cuerpo Robusto",
+      "acoustic": {
+        "description": "Corre velozmente entre pastizales y prefiere escapar a pie. Rasgo clave: Cuerpo Robusto.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.8 – 3.9 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/20%20PERD%C3%8DZ.mp3",
+        "synthPreset": "piden"
+      },
+      "fieldNote": "Ave terrestre rechoncha, de tonos marrones y cola corta."
+    },
+    {
+      "id": "ANIDA-20",
+      "plateNumber": "20",
+      "commonName": "Peuco",
+      "scientificName": "Parabuteo unicinctus",
+      "localities": [
+        "Ciruelos",
+        "Alto Ramírez",
+        "Pañul"
+      ],
+      "biome": "Matorrales, campos de Ciruelos y bordes arbolados de Alto Ramírez.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#6b3e2e",
+        "border": "#6b3e2e55",
+        "softBg": "#6b3e2e10",
+        "label": "Castaño Rapaz"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/20%20PEUCO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 138,
+        "tx": 500,
+        "bt": 986,
+        "bx": 97,
+        "bw": 900,
+        "sc": 32,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 185,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 714,
+            "y": 1084,
+            "w": 212,
+            "h": 262
+          }
+        ]
+      },
+      "engravingVariant": "raptor",
+      "taxonomy": {
+        "order": "Accipitriformes",
+        "family": "Accipitridae",
+        "genus": "Parabuteo",
+        "species": "P. unicinctus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales, campos de Ciruelos y bordes arbolados de Alto Ramírez.",
+      "diet": "Aves, lagartijas y mamíferos medianos del secano.",
+      "behavior": "Suele cazar en pequeños grupos familiares coordinados.",
+      "keyTrait": "Muslos Rojizos",
+      "acoustic": {
+        "description": "Suele cazar en pequeños grupos familiares coordinados. Rasgo clave: Muslos Rojizos.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.9 – 4.1 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/21%20PEUCO.mp3",
+        "synthPreset": "aguila"
+      },
+      "fieldNote": "Ave rapaz de plumaje oscuro y muslos rojizos muy distintivos."
+    },
+    {
+      "id": "ANIDA-21",
+      "plateNumber": "21",
+      "commonName": "Pingüino de Humboldt",
+      "scientificName": "Spheniscus humboldti",
+      "localities": [
+        "Punta de Lobos",
+        "Pichilemu"
+      ],
+      "biome": "Islotes rocosos y aguas frías frente a Punta de Lobos y Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#253946",
+        "border": "#25394655",
+        "softBg": "#25394610",
+        "label": "Corriente de Humboldt"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/21%20PINGUINO%20DE%20HUMBOLDT%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 946,
+        "bx": 82,
+        "bw": 900,
+        "sc": 32,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 190,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 134,
+            "y": 1174,
+            "w": 252,
+            "h": 191
+          },
+          {
+            "x": 674,
+            "y": 1174,
+            "w": 232,
+            "h": 152
+          }
+        ]
+      },
+      "engravingVariant": "seabird",
+      "taxonomy": {
+        "order": "Sphenisciformes",
+        "family": "Spheniscidae",
+        "genus": "Spheniscus",
+        "species": "S. humboldti"
+      },
+      "iucn": {
+        "code": "VU",
+        "label": "Vulnerable"
+      },
+      "habitat": "Islotes rocosos y aguas frías frente a Punta de Lobos y Pichilemu.",
+      "diet": "Peces pelágicos como anchovetas y sardinas.",
+      "behavior": "Excelente nadador; descansa en roqueríos costeros.",
+      "keyTrait": "Aletas Nadadoras",
+      "acoustic": {
+        "description": "Excelente nadador; descansa en roqueríos costeros. Rasgo clave: Aletas Nadadoras.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.4 – 1.3 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/13%20HUMBOLDT.mp3",
+        "synthPreset": "cisne"
+      },
+      "fieldNote": "Ave marina no voladora de plumaje negro y blanco."
+    },
+    {
+      "id": "ANIDA-22",
+      "plateNumber": "22",
+      "commonName": "Pitío",
+      "scientificName": "Colaptes pitius",
+      "localities": [
+        "Pañul",
+        "Alto Ramírez",
+        "Ciruelos"
+      ],
+      "biome": "Bosques esclerófilos, postes y quebradas entre Pañul y Alto Ramírez.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#6e5239",
+        "border": "#6e523955",
+        "softBg": "#6e523910",
+        "label": "Corteza Quillay"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/22%20PIT%C3%8DO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 151,
+        "tx": 500,
+        "bt": 943,
+        "bx": 82,
+        "bw": 900,
+        "sc": 37,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 190,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 644,
+            "y": 1144,
+            "w": 282,
+            "h": 221
+          },
+          {
+            "x": 74,
+            "y": 1254,
+            "w": 152,
+            "h": 111
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Piciformes",
+        "family": "Picidae",
+        "genus": "Colaptes",
+        "species": "C. pitius"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Bosques esclerófilos, postes y quebradas entre Pañul y Alto Ramírez.",
+      "diet": "Hormigas e insectos en la madera y el suelo.",
+      "behavior": "Suele verse en parejas y su llamado resuena en las laderas.",
+      "keyTrait": "Pico Taladrador",
+      "acoustic": {
+        "description": "Suele verse en parejas y su llamado resuena en las laderas. Rasgo clave: Pico Taladrador.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.2 – 4.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/22%20PITIO.mp3",
+        "synthPreset": "queltehue"
+      },
+      "fieldNote": "Pájaro carpintero de tonos pardos y un grito muy fuerte."
+    },
+    {
+      "id": "ANIDA-23",
+      "plateNumber": "23",
+      "commonName": "Quique",
+      "scientificName": "Galictis cuja",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Barrancas"
+      ],
+      "biome": "Matorrales densos, quebradas y pircas entre Ciruelos, Pañul y Barrancas.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#3f453b",
+        "border": "#3f453b55",
+        "softBg": "#3f453b10",
+        "label": "Pirca Silvestre"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/23%20QUIQUE%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 912,
+        "bx": 82,
+        "bw": 900,
+        "sc": 38,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 245,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 764,
+            "y": 944,
+            "w": 162,
+            "h": 122
+          },
+          {
+            "x": 374,
+            "y": 1154,
+            "w": 552,
+            "h": 211
+          }
+        ]
+      },
+      "engravingVariant": "mammal",
+      "taxonomy": {
+        "order": "Carnivora",
+        "family": "Mustelidae",
+        "genus": "Galictis",
+        "species": "G. cuja"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales densos, quebradas y pircas entre Ciruelos, Pañul y Barrancas.",
+      "diet": "Roedores, aves pequeñas, anfibios y reptiles.",
+      "behavior": "Cazador sigiloso y muy ágil entre rocas y madrigueras.",
+      "keyTrait": "Cuerpo Alargado",
+      "acoustic": {
+        "description": "Cazador sigiloso y muy ágil entre rocas y madrigueras. Rasgo clave: Cuerpo Alargado.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.8 – 2.2 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/23%20QUIQUE.mp3",
+        "synthPreset": "tagua"
+      },
+      "fieldNote": "Mamífero carnívoro de cuerpo alargado, con cara y pecho negros."
+    },
+    {
+      "id": "ANIDA-24",
+      "plateNumber": "24",
+      "commonName": "Rana Chilena",
+      "scientificName": "Calyptocephalella gayi",
+      "localities": [
+        "Barrancas",
+        "Cáhuil"
+      ],
+      "biome": "Estanques, esteros lentos y sectores húmedos del Nilahue y Barrancas.",
+      "series": "Anfibios",
+      "chromatic": {
+        "primary": "#3d5e3c",
+        "border": "#3d5e3c55",
+        "softBg": "#3d5e3c10",
+        "label": "Oliva Palustre"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/24%20RANA%20CHILENA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 859,
+        "bx": 97,
+        "bw": 900,
+        "sc": 38,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 230,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 694,
+            "y": 1184,
+            "w": 232,
+            "h": 162
+          }
+        ]
+      },
+      "engravingVariant": "amphibian",
+      "taxonomy": {
+        "order": "Anura",
+        "family": "Calyptocephalellidae",
+        "genus": "Calyptocephalella",
+        "species": "C. gayi"
+      },
+      "iucn": {
+        "code": "VU",
+        "label": "Vulnerable"
+      },
+      "habitat": "Estanques, esteros lentos y sectores húmedos del Nilahue y Barrancas.",
+      "diet": "Insectos, pequeños peces, otros anfibios y roedores.",
+      "behavior": "Especie longeva y acuática, considerada un relicto evolutivo.",
+      "keyTrait": "Piel Rugosa",
+      "acoustic": {
+        "description": "Especie longeva y acuática, considerada un relicto evolutivo. Rasgo clave: Piel Rugosa.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.4 – 1.2 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/24%20RANA%20CHILENA.mp3",
+        "synthPreset": "cisne"
+      },
+      "fieldNote": "El anfibio más grande de Chile, de color verde oliva y cuerpo robusto."
+    },
+    {
+      "id": "ANIDA-25",
+      "plateNumber": "25",
+      "commonName": "Sapito de Cuatro Ojos",
+      "scientificName": "Pleurodema thaul",
+      "localities": [
+        "Ciruelos",
+        "Barrancas",
+        "Alto Ramírez"
+      ],
+      "biome": "Charcas estacionales, vegas de Barrancas y quebradas húmedas de Ciruelos.",
+      "series": "Anfibios",
+      "chromatic": {
+        "primary": "#4e6b4a",
+        "border": "#4e6b4a55",
+        "softBg": "#4e6b4a10",
+        "label": "Musgo de Vega"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/25%20SAPITO%20DE%204%20OJOS%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 1003,
+        "bx": 82,
+        "bw": 836,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 230,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false
+      },
+      "engravingVariant": "amphibian",
+      "taxonomy": {
+        "order": "Anura",
+        "family": "Leptodactylidae",
+        "genus": "Pleurodema",
+        "species": "P. thaul"
+      },
+      "iucn": {
+        "code": "NT",
+        "label": "Casi Amenazado"
+      },
+      "habitat": "Charcas estacionales, vegas de Barrancas y quebradas húmedas de Ciruelos.",
+      "diet": "Insectos pequeños e invertebrados.",
+      "behavior": "Muestra sus manchas lumbares al sentirse amenazado para disuadir depredadores.",
+      "keyTrait": "Manchas Oculares",
+      "acoustic": {
+        "description": "Muestra sus manchas lumbares al sentirse amenazado para disuadir depredadores. Rasgo clave: Manchas Oculares.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.1 – 2.7 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/25%20SAPITO%204%20OJOS.mp3",
+        "synthPreset": "piden"
+      },
+      "fieldNote": "Anfibio pequeño con manchas oscuras que parecen ojos en su parte trasera."
+    },
+    {
+      "id": "ANIDA-26",
+      "plateNumber": "26",
+      "commonName": "Tagua",
+      "scientificName": "Fulica armillata",
+      "localities": [
+        "Cáhuil",
+        "Barrancas",
+        "Pichilemu"
+      ],
+      "biome": "Espejos de agua de Cáhuil, estero Nilahue y humedales de Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#46544e",
+        "border": "#46544e55",
+        "softBg": "#46544e10",
+        "label": "Grafito Palustre"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/26%20TAGUA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 924,
+        "bx": 82,
+        "bw": 601,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 200,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 604,
+            "y": 1044,
+            "w": 322,
+            "h": 321
+          }
+        ]
+      },
+      "engravingVariant": "waterbird",
+      "taxonomy": {
+        "order": "Gruiformes",
+        "family": "Rallidae",
+        "genus": "Fulica",
+        "species": "F. armillata"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Espejos de agua de Cáhuil, estero Nilahue y humedales de Pichilemu.",
+      "diet": "Plantas acuáticas y pequeños invertebrados.",
+      "behavior": "Muy territorial; nada con un movimiento rítmico de cabeza.",
+      "keyTrait": "Escudo Frontal",
+      "acoustic": {
+        "description": "Muy territorial; nada con un movimiento rítmico de cabeza. Rasgo clave: Escudo Frontal.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.2 – 2.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/26%20TAGUA.mp3",
+        "synthPreset": "tagua"
+      },
+      "fieldNote": "Ave acuática de cuerpo negro y escudo frontal rojizo."
+    },
+    {
+      "id": "ANIDA-27",
+      "plateNumber": "27",
+      "commonName": "Tapaculo",
+      "scientificName": "Pteroptochos megapodius",
+      "localities": [
+        "Alto Ramírez",
+        "Ciruelos",
+        "Pañul"
+      ],
+      "biome": "Laderas de matorral esclerófilo y quebradas secas de Alto Ramírez y Ciruelos.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#6b4731",
+        "border": "#6b473155",
+        "softBg": "#6b473110",
+        "label": "Sotobosque Seco"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/27%20TAPACULO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 926,
+        "bx": 104,
+        "bw": 839,
+        "sc": 38,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 200,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 664,
+            "y": 1104,
+            "w": 262,
+            "h": 232
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Rhinocryptidae",
+        "genus": "Pteroptochos",
+        "species": "P. megapodius"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Laderas de matorral esclerófilo y quebradas secas de Alto Ramírez y Ciruelos.",
+      "diet": "Insectos y semillas escarbados en el suelo.",
+      "behavior": "Más fácil de escuchar que de ver; canto muy potente.",
+      "keyTrait": "Patas Fuertes",
+      "acoustic": {
+        "description": "Más fácil de escuchar que de ver; canto muy potente. Rasgo clave: Patas Fuertes.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.8 – 2.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/27%20TAPACULO.mp3",
+        "synthPreset": "chucao"
+      },
+      "fieldNote": "Ave tímida de coloración oscura y patas muy grandes."
+    },
+    {
+      "id": "ANIDA-28",
+      "plateNumber": "28",
+      "commonName": "Tenca",
+      "scientificName": "Mimus thenca",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Pichilemu"
+      ],
+      "biome": "Matorrales, espinales y jardines entre Ciruelos, Pañul y Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#636869",
+        "border": "#63686955",
+        "softBg": "#63686910",
+        "label": "Ceniza Cantora"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/28%20TENCA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 145,
+        "tx": 500,
+        "bt": 1007,
+        "bx": 82,
+        "bw": 900,
+        "sc": 34,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 210,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 704,
+            "y": 936,
+            "w": 222,
+            "h": 132
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Mimidae",
+        "genus": "Mimus",
+        "species": "M. thenca"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales, espinales y jardines entre Ciruelos, Pañul y Pichilemu.",
+      "diet": "Insectos, frutos de espino y semillas.",
+      "behavior": "Imita cantos de otras aves y es muy activa durante todo el día.",
+      "keyTrait": "Cola Larga",
+      "acoustic": {
+        "description": "Imita cantos de otras aves y es muy activa durante todo el día. Rasgo clave: Cola Larga.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.0 – 5.6 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/28%20TENCA.mp3",
+        "synthPreset": "loica"
+      },
+      "fieldNote": "Ave cantora de tonos grises y cola larga."
+    },
+    {
+      "id": "ANIDA-29",
+      "plateNumber": "29",
+      "commonName": "Tiuque",
+      "scientificName": "Milvago chimango",
+      "localities": [
+        "Ciruelos",
+        "Pañul",
+        "Cáhuil",
+        "Pichilemu"
+      ],
+      "biome": "Zonas abiertas, cultivos de Pañul, costas de Cáhuil y Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#7b5838",
+        "border": "#7b583855",
+        "softBg": "#7b583810",
+        "label": "Ocre Secano"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/29%20TIUQUE%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 140,
+        "tx": 500,
+        "bt": 976,
+        "bx": 100,
+        "bw": 900,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 200,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 474,
+            "y": 1164,
+            "w": 452,
+            "h": 201
+          }
+        ]
+      },
+      "engravingVariant": "raptor",
+      "taxonomy": {
+        "order": "Falconiformes",
+        "family": "Falconidae",
+        "genus": "Milvago",
+        "species": "M. chimango"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Zonas abiertas, cultivos de Pañul, costas de Cáhuil y Pichilemu.",
+      "diet": "Carroña, insectos, roedores y fauna menor.",
+      "behavior": "El ave rapaz más común de Chile; planea en círculos.",
+      "keyTrait": "Alas Anchas",
+      "acoustic": {
+        "description": "El ave rapaz más común de Chile; planea en círculos. Rasgo clave: Alas Anchas.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.5 – 3.9 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/29%20TIUQUE.mp3",
+        "synthPreset": "tiuque"
+      },
+      "fieldNote": "Rapaz de tamaño mediano, de plumaje pardo y muy oportunista."
+    },
+    {
+      "id": "ANIDA-30",
+      "plateNumber": "30",
+      "commonName": "Tucúquere",
+      "scientificName": "Bubo magellanicus",
+      "localities": [
+        "Alto Ramírez",
+        "Ciruelos",
+        "Punta de Lobos"
+      ],
+      "biome": "Bosques esclerófilos, quebradas y farellones entre Alto Ramírez y Punta de Lobos.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#4e4135",
+        "border": "#4e413555",
+        "softBg": "#4e413510",
+        "label": "Sombra Nocturna"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/30%20TUC%C3%9AQUERE%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 153,
+        "tx": 500,
+        "bt": 1014,
+        "bx": 89,
+        "bw": 836,
+        "sc": 34,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 195,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 824,
+            "y": 986,
+            "w": 102,
+            "h": 182
+          },
+          {
+            "x": 794,
+            "y": 1194,
+            "w": 132,
+            "h": 171
+          }
+        ]
+      },
+      "engravingVariant": "owl",
+      "taxonomy": {
+        "order": "Strigiformes",
+        "family": "Strigidae",
+        "genus": "Bubo",
+        "species": "B. magellanicus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Bosques esclerófilos, quebradas y farellones entre Alto Ramírez y Punta de Lobos.",
+      "diet": "Caza roedores, aves pequeñas e insectos de noche.",
+      "behavior": "De hábitos nocturnos, silencioso y muy territorial con su nido.",
+      "keyTrait": "Ojos Amarillos",
+      "acoustic": {
+        "description": "De hábitos nocturnos, silencioso y muy territorial con su nido. Rasgo clave: Ojos Amarillos.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.3 – 0.9 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/30%20TUC%C3%9AQUERE.mp3",
+        "synthPreset": "cisne"
+      },
+      "fieldNote": "Búho de gran tamaño con penachos oscuros y ojos amarillos penetrantes."
+    },
+    {
+      "id": "ANIDA-31",
+      "plateNumber": "31",
+      "commonName": "Zorro Chilla",
+      "scientificName": "Lycalopex griseus",
+      "localities": [
+        "Ciruelos",
+        "Barrancas",
+        "Cáhuil"
+      ],
+      "biome": "Matorrales abiertos, terrazas costeras y praderas de Ciruelos a Cáhuil.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#6b6d6e",
+        "border": "#6b6d6e55",
+        "softBg": "#6b6d6e10",
+        "label": "Gris Espinal"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/31%20ZORRO%20CHILLA%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 926,
+        "bx": 82,
+        "bw": 900,
+        "sc": 38,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 245,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 634,
+            "y": 1194,
+            "w": 292,
+            "h": 152
+          }
+        ]
+      },
+      "engravingVariant": "fox",
+      "taxonomy": {
+        "order": "Carnivora",
+        "family": "Canidae",
+        "genus": "Lycalopex",
+        "species": "L. griseus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Matorrales abiertos, terrazas costeras y praderas de Ciruelos a Cáhuil.",
+      "diet": "Roedores, aves, frutos silvestres e insectos.",
+      "behavior": "Solitario y muy adaptable a distintos ambientes del secano.",
+      "keyTrait": "Hocico Puntiagudo",
+      "acoustic": {
+        "description": "Solitario y muy adaptable a distintos ambientes del secano. Rasgo clave: Hocico Puntiagudo.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "1.2 – 3.4 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/31%20ZORRO%20CHILLA.mp3",
+        "synthPreset": "tiuque"
+      },
+      "fieldNote": "Zorro pequeño de pelaje grisáceo y hocico puntiagudo."
+    },
+    {
+      "id": "ANIDA-32",
+      "plateNumber": "32",
+      "commonName": "Zorro Culpeo",
+      "scientificName": "Lycalopex culpaeus",
+      "localities": [
+        "Alto Ramírez",
+        "Pañul",
+        "Ciruelos"
+      ],
+      "biome": "Cordones de cerros, quebradas de Alto Ramírez y lomas de Pañul.",
+      "series": "Mamíferos",
+      "chromatic": {
+        "primary": "#96492d",
+        "border": "#96492d55",
+        "softBg": "#96492d10",
+        "label": "Cobrizo de Quebrada"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/32%20ZORRO%20CULPEO%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 148,
+        "tx": 500,
+        "bt": 824,
+        "bx": 82,
+        "bw": 900,
+        "sc": 36,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 250,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 694,
+            "y": 1194,
+            "w": 152,
+            "h": 171
+          },
+          {
+            "x": 264,
+            "y": 1204,
+            "w": 142,
+            "h": 152
+          }
+        ]
+      },
+      "engravingVariant": "fox",
+      "taxonomy": {
+        "order": "Carnivora",
+        "family": "Canidae",
+        "genus": "Lycalopex",
+        "species": "L. culpaeus"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Cordones de cerros, quebradas de Alto Ramírez y lomas de Pañul.",
+      "diet": "Mamíferos pequeños, aves y carroña.",
+      "behavior": "Depredador tope en quebradas del secano, de hábitos crepusculares.",
+      "keyTrait": "Cola Tupida",
+      "acoustic": {
+        "description": "Depredador tope en quebradas del secano, de hábitos crepusculares. Rasgo clave: Cola Tupida.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "0.9 – 2.8 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/32%20ZORRO%20CULPEO.mp3",
+        "synthPreset": "aguila"
+      },
+      "fieldNote": "Zorro de mayor tamaño, con pelaje rojizo y cola tupida."
+    },
+    {
+      "id": "ANIDA-33",
+      "plateNumber": "33",
+      "commonName": "Zorzal",
+      "scientificName": "Turdus falcklandii",
+      "localities": [
+        "Pañul",
+        "Alto Ramírez",
+        "Pichilemu"
+      ],
+      "biome": "Bosques, quebradas húmedas, jardines de Pañul y parques de Pichilemu.",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#6b5340",
+        "border": "#6b534055",
+        "softBg": "#6b534010",
+        "label": "Pardo de Huerta"
+      },
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/33%20ZORZAL%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 150,
+        "tx": 500,
+        "bt": 903,
+        "bx": 82,
+        "bw": 836,
+        "sc": 40,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 205,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 674,
+            "y": 1164,
+            "w": 252,
+            "h": 201
+          }
+        ]
+      },
+      "engravingVariant": "songbird",
+      "taxonomy": {
+        "order": "Passeriformes",
+        "family": "Turdidae",
+        "genus": "Turdus",
+        "species": "T. falcklandii"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Bosques, quebradas húmedas, jardines de Pañul y parques de Pichilemu.",
+      "diet": "Lombrices, insectos y frutos.",
+      "behavior": "Muy común; busca lombrices en el suelo con carreras cortas.",
+      "keyTrait": "Pecho Manchado",
+      "acoustic": {
+        "description": "Muy común; busca lombrices en el suelo con carreras cortas. Rasgo clave: Pecho Manchado.",
+        "durationSec": 4,
+        "callType": "Canto de campo (MP3)",
+        "freqRangeHz": "2.0 – 4.9 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/33%20ZORZAL.mp3",
+        "synthPreset": "loica"
+      },
+      "fieldNote": "Ave de tonos pardos y pecho manchado, de canto melodioso."
+    },
+    {
+      "id": "ANIDA-34",
+      "plateNumber": "34",
+      "commonName": "Gaviota Cáhuil",
+      "scientificName": "Chroicocephalus maculipennis",
+      "localities": [
+        "Cáhuil",
+        "Barrancas",
+        "Pichilemu"
+      ],
+      "biome": "Litoral costero, salinas y humedales de Pichilemu",
+      "series": "Aves",
+      "chromatic": {
+        "primary": "#3b6875",
+        "border": "rgba(59, 104, 117, 0.34)",
+        "softBg": "rgba(59, 104, 117, 0.06)",
+        "label": "Salina Costera"
+      },
+      "imageUrl": "/src/assets/images/gaviota_cahuil_1796442430859.jpg",
+      "svgUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/34%20GAVIOTA%20CAHUIL%20FICHA%20VECTORIAL.svg",
+      "svgLayout": {
+        "tt": 168,
+        "tx": 500,
+        "bt": 937,
+        "bx": 100,
+        "bw": 900,
+        "sc": 35,
+        "ft": 1395,
+        "fx": 500,
+        "ht": 30,
+        "headerX": 205,
+        "textAlign": "left",
+        "lineSpacing": 1.25,
+        "hideText": false,
+        "avoidZones": [
+          {
+            "x": 734,
+            "y": 1184,
+            "w": 192,
+            "h": 172
+          }
+        ]
+      },
+      "imageCropEdge": true,
+      "taxonomy": {
+        "order": "Charadriiformes",
+        "family": "Laridae",
+        "genus": "Chroicocephalus",
+        "species": "C. maculipennis"
+      },
+      "iucn": {
+        "code": "LC",
+        "label": "Preocupación Menor"
+      },
+      "habitat": "Litoral costero, salinas de Cáhuil, desembocaduras y humedales de Pichilemu.",
+      "diet": "Peces pequeños, crustáceos y moluscos en la orilla y cuarteles de sal.",
+      "behavior": "Gregaria y migratoria; visita la costa y lagunas durante todo el año.",
+      "keyTrait": "Capucha y Salinas",
+      "acoustic": {
+        "description": "Llamado nasal breve y vibrante en bandadas que sobrevuelan los cuarteles de sal.",
+        "durationSec": 3.9,
+        "callType": "Reclamo gregario de estuario",
+        "freqRangeHz": "1.8 – 4.7 kHz",
+        "audioUrl": "https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev/34%20GAVIOTA%20C%C3%81HUIL.mp3",
+        "synthPreset": "gaviota"
+      },
+      "fieldNote": "Ave marina de plumaje blanco y grisáceo emblemática del humedal de Cáhuil.",
+      "unlockedByDefault": true,
+      "frontDescription": "Ave marina de plumaje blanco y grisáceo emblemática del humedal de Cáhuil. | Hábitat: Litoral costero, salinas de Cáhuil, desembocaduras y humedales de Pichilemu. | Alimentación: Peces pequeños, crustáceos y moluscos en la orilla y cuarteles de sal. | Comportamiento: Gregaria y migratoria; visita la costa y lagunas durante todo el año. | Rasgo clave: Capucha y Salinas"
+    }
+  ]
+}

@@ -1,0 +1,967 @@
+import { ARCHIVE_SPECIES_34 } from '../src/data/archiveCatalog';
+import { INITIAL_SPECIES } from '../src/data/initialSpecies';
+import type {
+  AdminPieceRecord,
+  CollectorRecord,
+  LotCategory,
+  LotDefinition,
+  NfcWorkshopSecurityConfig,
+  OnlineSoundSessionRecord,
+  SpeciesCardData,
+  SvgAvoidZone,
+  SvgLayoutConfig,
+  WorkshopContactConfig,
+} from '../src/types/species';
+
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = Record<string, unknown>>(colName?: string): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+  run(): Promise<{ success: boolean }>;
+}
+
+export interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch(statements: D1PreparedStatement[]): Promise<unknown[]>;
+  exec(query: string): Promise<unknown>;
+}
+
+export interface R2ObjectBody {
+  body: ReadableStream | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  text(): Promise<string>;
+  httpMetadata?: { contentType?: string };
+}
+
+export interface R2Bucket {
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | ArrayBufferView | string | ReadableStream | Blob,
+    options?: { httpMetadata?: { contentType?: string; cacheControl?: string } }
+  ): Promise<unknown>;
+  delete(keys: string | string[]): Promise<void>;
+}
+
+export interface CloudflareEnv {
+  DB: D1Database;
+  MEDIA_BUCKET?: R2Bucket;
+  R2_PUBLIC_URL?: string;
+  ANIDA_ADMIN_KEY?: string;
+  GEMINI_API_KEY?: string;
+}
+
+export interface PagesContext<P extends Record<string, string> = Record<string, string>> {
+  request: Request;
+  env: CloudflareEnv;
+  params: P;
+}
+
+export interface SpeciesOverride {
+  svgLayout?: SvgLayoutConfig;
+  commonName?: string;
+  scientificName?: string;
+  frontDescription?: string;
+  svgUrl?: string;
+  audioUrl?: string;
+  series?: SpeciesCardData['series'];
+  habitat?: string;
+  diet?: string;
+  behavior?: string;
+  keyTrait?: string;
+  iucn?: SpeciesCardData['iucn'];
+  localities?: string[];
+}
+
+export interface SyncedSightingRecord {
+  id: string;
+  speciesId: string;
+  commonName: string;
+  scientificName: string;
+  plateNumber: string;
+  locality: string;
+  lat: number;
+  lng: number;
+  observedAt: string;
+  notes: string;
+  source: 'gps' | 'manual';
+  photoDataUrl?: string;
+  soundSessionId?: string;
+  syncedAt: string;
+  explorerLabel?: string;
+}
+
+export const LOT_CATEGORY_LABELS: Record<LotCategory, string> = {
+  comercial: 'Comerciales',
+  promocional: 'Promocionales',
+  familiar: 'Familiares',
+  asociado: 'Asociados',
+  operador: 'Operadores Turísticos',
+};
+
+export const CORRIDOR_LOCALITIES = [
+  'Ciruelos',
+  'Pañul',
+  'Alto Ramírez',
+  'Barrancas',
+  'Cáhuil',
+  'Punta de Lobos',
+  'Pichilemu',
+];
+
+export const BASE_CATALOG_SPECIES: SpeciesCardData[] = [...INITIAL_SPECIES, ...ARCHIVE_SPECIES_34]
+  .map((sp) => ({ ...sp }))
+  .sort((a, b) => Number(a.plateNumber) - Number(b.plateNumber));
+
+export const DEFAULT_CONTACT: WorkshopContactConfig = {
+  whatsapp: '+56984579886',
+  email: 'anida.pichilemu@gmail.com',
+  instagram: '',
+  sector: 'Sector Pañul (Hito y Cruce Pañul)',
+  lat: -34.478018,
+  lng: -71.956629,
+};
+
+export const DEFAULT_NFC_SECURITY: NfcWorkshopSecurityConfig = {
+  passwordHex: '',
+  packHex: '414E',
+  auth0Page: 4,
+  readProtected: false,
+};
+
+const DEFAULT_CREATED_AT = '2026-04-01T12:00:00.000Z';
+
+const DEFAULT_LOTS: LotDefinition[] = [
+  { id: 'LOT-ANIDA', prefix: 'ANIDA', name: 'Lote Comercial Estándar', category: 'comercial' },
+  { id: 'LOT-CIRUELOS', prefix: 'CIRUELOS', name: 'Piloto Colegio Ciruelos', category: 'promocional' },
+  { id: 'LOT-HUMEDAL', prefix: 'HUMEDAL', name: 'Miradores Humedales Barrancas / Cáhuil', category: 'operador' },
+  { id: 'LOT-PLAYA', prefix: 'PLAYA', name: 'Playas Infiernillo / Hermosa / Principal', category: 'operador' },
+  { id: 'LOT-SURF', prefix: 'SURF', name: 'Escuelas de Surf Punta de Lobos', category: 'asociado' },
+  { id: 'LOT-GUIA', prefix: 'GUIA', name: 'Guías Mirador Punta de Lobos', category: 'operador' },
+  { id: 'LOT-PROMO', prefix: 'PROMO', name: 'Regalo Promocional / Prensa', category: 'promocional' },
+  { id: 'LOT-ALIANZA', prefix: 'ALIANZA', name: 'Muestra Alianza B2B / Hotel', category: 'asociado' },
+  { id: 'LOT-FAMILIA', prefix: 'FAMILIA', name: 'Regalo para familia y auto promoción', category: 'familiar' },
+];
+
+const DEFAULT_CODES: AdminPieceRecord[] = [
+  {
+    code: 'TEST-001',
+    pin: 'AN26',
+    label: 'Lote Inicial Ciruelos – Cáhuil',
+    plates: ['02', '03', '29'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 5,
+    scans: 12,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA-04',
+    pin: 'CH4K',
+    label: 'Pieza 04 · Chincol',
+    plates: ['04'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 2,
+    scans: 4,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA-05',
+    pin: 'SC5M',
+    label: 'Pieza 05 · Chucao',
+    plates: ['05'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 1,
+    scans: 3,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA-06',
+    pin: 'CN6R',
+    label: 'Pieza 06 · Cisne de Cuello Negro',
+    plates: ['06'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 1,
+    scans: 3,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA-15',
+    pin: 'LO15',
+    label: 'Pieza 15 · Loica',
+    plates: ['15'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 1,
+    scans: 2,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA-34',
+    pin: 'GC34',
+    label: 'Pieza 34 · Gaviota Cáhuil',
+    plates: ['34'],
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 1,
+    scans: 6,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'FAMILIA-01A4',
+    pin: '6919',
+    label: 'Pieza 01 · Águila Chilena',
+    plates: ['01'],
+    status: 'Disponible',
+    lotPrefix: 'FAMILIA',
+    lotCategory: 'familiar',
+    lotName: 'Regalo para familia y auto promoción',
+    uses: 0,
+    scans: 4,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'PROMO-25B2',
+    pin: 'PR25',
+    label: 'Prensa Humedales · Sapito de Cuatro Ojos',
+    plates: ['25'],
+    status: 'Disponible',
+    lotPrefix: 'PROMO',
+    lotCategory: 'promocional',
+    lotName: 'Regalo Promocional / Prensa',
+    uses: 0,
+    scans: 5,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'SURF-21K9',
+    pin: 'PL21',
+    label: 'Escuela Surf Punta de Lobos · Pingüino de Humboldt',
+    plates: ['21'],
+    status: 'Disponible',
+    lotPrefix: 'SURF',
+    lotCategory: 'asociado',
+    lotName: 'Escuelas de Surf Punta de Lobos',
+    uses: 0,
+    scans: 3,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'GUIA-30T7',
+    pin: 'GU30',
+    label: 'Guías Mirador · Tucúquere',
+    plates: ['30'],
+    status: 'Disponible',
+    lotPrefix: 'GUIA',
+    lotCategory: 'operador',
+    lotName: 'Guías Mirador Punta de Lobos',
+    uses: 0,
+    scans: 2,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'CAHUIL26',
+    pin: 'SA26',
+    label: 'Expedición Salinas de Cáhuil',
+    plates: ['07', '16', '24', '26'],
+    status: 'Disponible',
+    lotPrefix: 'HUMEDAL',
+    lotCategory: 'operador',
+    lotName: 'Miradores Humedales Barrancas / Cáhuil',
+    uses: 14,
+    scans: 19,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'PANUL04',
+    pin: 'PA04',
+    label: 'Taller Alfarería y Secano de Pañul',
+    plates: ['09', '10', '19', '22', '33'],
+    status: 'Disponible',
+    lotPrefix: 'ALIANZA',
+    lotCategory: 'asociado',
+    lotName: 'Muestra Alianza B2B / Hotel',
+    uses: 9,
+    scans: 11,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'LOBOS01',
+    pin: 'PL01',
+    label: 'Mirador Punta de Lobos',
+    plates: ['14', '17', '21', '30'],
+    status: 'Disponible',
+    lotPrefix: 'PLAYA',
+    lotCategory: 'operador',
+    lotName: 'Playas Infiernillo / Hermosa / Principal',
+    uses: 6,
+    scans: 8,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+  {
+    code: 'ANIDA2026',
+    pin: 'FULL34',
+    label: 'Pase Completo Corredor Secano Costero (34 especies)',
+    plates: BASE_CATALOG_SPECIES.map((s) => s.plateNumber),
+    status: 'Disponible',
+    lotPrefix: 'ANIDA',
+    lotCategory: 'comercial',
+    lotName: 'Lote Comercial Estándar',
+    uses: 23,
+    scans: 29,
+    commercialReturnCount: 0,
+    createdAt: DEFAULT_CREATED_AT,
+  },
+];
+
+const DEFAULT_SIGHTINGS: SyncedSightingRecord[] = [
+  {
+    id: 'SEED-CAHUIL-01',
+    speciesId: 'ANIDA-34',
+    commonName: 'Gaviota Cáhuil',
+    scientificName: 'Chroicocephalus maculipennis',
+    plateNumber: '34',
+    locality: 'Cáhuil',
+    lat: -34.486898,
+    lng: -72.009676,
+    observedAt: '2026-04-12T10:25:00.000Z',
+    notes: 'Bandada sobre salinas artesanales en marea baja.',
+    source: 'gps',
+    syncedAt: '2026-04-12T10:30:00.000Z',
+    explorerLabel: 'Explorador (Visitante)',
+  },
+  {
+    id: 'SEED-CIRUELOS-01',
+    speciesId: 'ANIDA-01',
+    commonName: 'Águila Chilena',
+    scientificName: 'Geranoaetus melanoleucus',
+    plateNumber: '01',
+    locality: 'Ciruelos',
+    lat: -34.461778,
+    lng: -71.972047,
+    observedAt: '2026-04-15T15:10:00.000Z',
+    notes: 'Vuelo circular sobre quebrada con viento sur.',
+    source: 'gps',
+    syncedAt: '2026-04-15T15:15:00.000Z',
+    explorerLabel: 'Explorador (Visitante)',
+  },
+  {
+    id: 'SEED-ALTO-01',
+    speciesId: 'ANIDA-05',
+    commonName: 'Chucao',
+    scientificName: 'Scelorchilus rubecula',
+    plateNumber: '05',
+    locality: 'Alto Ramírez',
+    lat: -34.481844,
+    lng: -71.904775,
+    observedAt: '2026-04-18T08:40:00.000Z',
+    notes: 'Canto territorial desde sotobosque de peumos.',
+    source: 'gps',
+    syncedAt: '2026-04-18T08:45:00.000Z',
+    explorerLabel: 'Explorador (Visitante)',
+  },
+];
+
+export function jsonResponse(
+  data: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
+}
+
+export function getAdminMasterKey(env: CloudflareEnv): string {
+  return env.ANIDA_ADMIN_KEY?.trim() || 'ANIDA-CURADOR-2026';
+}
+
+export function isValidAdminRequest(request: Request, env: CloudflareEnv): boolean {
+  const key = (request.headers.get('x-admin-key') ?? '').trim();
+  return key.length > 0 && key === getAdminMasterKey(env);
+}
+
+export function getR2PublicBaseUrl(env: CloudflareEnv): string {
+  return (env.R2_PUBLIC_URL?.trim() || 'https://pub-34fe6b1e51fa4908bdbed0e03b3d0965.r2.dev').replace(
+    /\/+$/,
+    ''
+  );
+}
+
+export function generateAlphanumericPin(len = 4): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export function generateAlbumCode(): string {
+  return `ANIDA-${generateAlphanumericPin(4)}`;
+}
+
+export function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+}
+
+export function clampFloat(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
+}
+
+export function sanitizeSvgLayout(rawLayout: Partial<SvgLayoutConfig> | undefined): SvgLayoutConfig {
+  const avoidZones: SvgAvoidZone[] | undefined = Array.isArray(rawLayout?.avoidZones)
+    ? rawLayout.avoidZones
+        .map((z) => ({
+          x: clampNum(z?.x, 0, 960, 0),
+          y: clampNum(z?.y, 0, 1400, 0),
+          w: clampNum(z?.w, 20, 920, 120),
+          h: clampNum(z?.h, 20, 1300, 120),
+        }))
+        .filter((z) => z.w > 20 && z.h > 20)
+        .slice(0, 8)
+    : undefined;
+
+  const validAlign = (v: unknown): 'left' | 'center' | 'right' | undefined =>
+    v === 'left' || v === 'center' || v === 'right' ? v : undefined;
+
+  return {
+    tt: clampNum(rawLayout?.tt, 40, 1400, 147),
+    ...(rawLayout?.tx !== undefined ? { tx: clampNum(rawLayout.tx, 80, 920, 500) } : {}),
+    bt: clampNum(rawLayout?.bt, 100, 1350, 827),
+    ...(rawLayout?.bx !== undefined ? { bx: clampNum(rawLayout.bx, 40, 940, 82) } : {}),
+    bw: clampNum(rawLayout?.bw, 220, 940, 840),
+    sc: clampNum(rawLayout?.sc, 16, 48, 29),
+    ft: clampNum(rawLayout?.ft, 300, 1430, 1395),
+    ...(rawLayout?.fx !== undefined ? { fx: clampNum(rawLayout.fx, 80, 920, 500) } : {}),
+    ...(rawLayout?.ht !== undefined ? { ht: clampNum(rawLayout.ht, 30, 600, 90) } : {}),
+    ...(rawLayout?.headerX !== undefined
+      ? { headerX: clampNum(rawLayout.headerX, 40, 940, 500) }
+      : {}),
+    ...(validAlign(rawLayout?.headerAlign)
+      ? { headerAlign: validAlign(rawLayout?.headerAlign) }
+      : {}),
+    ...(typeof rawLayout?.headerText === 'string'
+      ? { headerText: rawLayout.headerText.trim().slice(0, 80) }
+      : {}),
+    ...(rawLayout?.hideHeader ? { hideHeader: true } : {}),
+    ...(validAlign(rawLayout?.textAlign) ? { textAlign: validAlign(rawLayout?.textAlign) } : {}),
+    ...(rawLayout?.lineSpacing !== undefined
+      ? { lineSpacing: clampFloat(rawLayout.lineSpacing, 0.9, 2.2, 1.28) }
+      : {}),
+    hideText: Boolean(rawLayout?.hideText),
+    ...(avoidZones && avoidZones.length > 0 ? { avoidZones } : {}),
+  };
+}
+
+let schemaBootstrapped = false;
+
+export async function ensureD1Ready(db: D1Database): Promise<void> {
+  if (!schemaBootstrapped) {
+    const ddlStatements = [
+      `CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+      `CREATE TABLE IF NOT EXISTS lots (id TEXT PRIMARY KEY, prefix TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)`,
+      `CREATE TABLE IF NOT EXISTS field_codes (code TEXT PRIMARY KEY, pin TEXT NOT NULL, label TEXT NOT NULL, plates_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Disponible', lot_prefix TEXT NOT NULL, lot_category TEXT NOT NULL, lot_name TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, scans INTEGER NOT NULL DEFAULT 0, commercial_return_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, validated_at TEXT, album_code TEXT, collector_name TEXT, collector_email TEXT, collector_whatsapp TEXT, nfc_tag_uid TEXT, nfc_written_at TEXT, nfc_protected INTEGER NOT NULL DEFAULT 0)`,
+      `CREATE TABLE IF NOT EXISTS collectors (album_code TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '', pieces_validated INTEGER NOT NULL DEFAULT 0, species_names_json TEXT NOT NULL DEFAULT '[]', first_origin_category TEXT NOT NULL DEFAULT 'comercial', subsequent_commercial_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS species_extra_scans (species_id TEXT PRIMARY KEY, scans INTEGER NOT NULL DEFAULT 0)`,
+      `CREATE TABLE IF NOT EXISTS species_overrides (species_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+      `CREATE TABLE IF NOT EXISTS custom_species (species_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+      `CREATE TABLE IF NOT EXISTS deleted_species (species_id TEXT PRIMARY KEY)`,
+      `CREATE TABLE IF NOT EXISTS sightings (id TEXT PRIMARY KEY, species_id TEXT NOT NULL, common_name TEXT NOT NULL, scientific_name TEXT NOT NULL DEFAULT '', plate_number TEXT NOT NULL DEFAULT '00', locality TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, observed_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual', photo_data_url TEXT, sound_session_id TEXT, synced_at TEXT NOT NULL, explorer_label TEXT NOT NULL DEFAULT 'Explorador de Campo')`,
+      `CREATE TABLE IF NOT EXISTS sound_sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL, locality TEXT NOT NULL, lat REAL, lng REAL, week INTEGER NOT NULL DEFAULT 1, duration_sec REAL NOT NULL DEFAULT 3.0, recorded_at TEXT NOT NULL, author_label TEXT NOT NULL DEFAULT 'Naturalista de campo', audio_url TEXT NOT NULL, species_json TEXT NOT NULL DEFAULT '[]')`,
+    ];
+    await db.batch(ddlStatements.map((q) => db.prepare(q)));
+    schemaBootstrapped = true;
+  }
+
+  const seededFlag = await db
+    .prepare(`SELECT value FROM app_config WHERE key = 'seeded_v1'`)
+    .first<{ value: string }>();
+  if (seededFlag?.value === '1') return;
+
+  const stmts: D1PreparedStatement[] = [];
+  for (const lot of DEFAULT_LOTS) {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO lots (id, prefix, name, category, is_custom) VALUES (?, ?, ?, ?, ?)`
+        )
+        .bind(lot.id, lot.prefix, lot.name, lot.category, lot.isCustom ? 1 : 0)
+    );
+  }
+  for (const p of DEFAULT_CODES) {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO field_codes (code, pin, label, plates_json, status, lot_prefix, lot_category, lot_name, uses, scans, commercial_return_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          p.code,
+          p.pin,
+          p.label,
+          JSON.stringify(p.plates),
+          p.status,
+          p.lotPrefix,
+          p.lotCategory,
+          p.lotName,
+          p.uses,
+          p.scans,
+          p.commercialReturnCount,
+          p.createdAt
+        )
+    );
+  }
+  for (const s of DEFAULT_SIGHTINGS) {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO sightings (id, species_id, common_name, scientific_name, plate_number, locality, lat, lng, observed_at, notes, source, synced_at, explorer_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          s.id,
+          s.speciesId,
+          s.commonName,
+          s.scientificName,
+          s.plateNumber,
+          s.locality,
+          s.lat,
+          s.lng,
+          s.observedAt,
+          s.notes,
+          s.source,
+          s.syncedAt,
+          s.explorerLabel ?? 'Explorador (Visitante)'
+        )
+    );
+  }
+  stmts.push(
+    db
+      .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('workshop_contact', ?)`)
+      .bind(JSON.stringify(DEFAULT_CONTACT)),
+    db
+      .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('nfc_security', ?)`)
+      .bind(JSON.stringify(DEFAULT_NFC_SECURITY)),
+    db
+      .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('last_sync_timestamp', ?)`)
+      .bind(new Date().toISOString()),
+    db.prepare(`INSERT OR REPLACE INTO app_config (key, value) VALUES ('seeded_v1', '1')`)
+  );
+  await db.batch(stmts);
+}
+
+export function applySpeciesOverride(
+  sp: SpeciesCardData,
+  ov: SpeciesOverride | undefined
+): SpeciesCardData {
+  if (!ov) return sp;
+  return {
+    ...sp,
+    commonName: ov.commonName ?? sp.commonName,
+    scientificName: ov.scientificName ?? sp.scientificName,
+    frontDescription: ov.frontDescription ?? sp.frontDescription,
+    svgLayout: ov.svgLayout ?? sp.svgLayout,
+    svgUrl: ov.svgUrl ?? sp.svgUrl,
+    series: ov.series ?? sp.series,
+    habitat: ov.habitat ?? sp.habitat,
+    diet: ov.diet ?? sp.diet,
+    behavior: ov.behavior ?? sp.behavior,
+    keyTrait: ov.keyTrait ?? sp.keyTrait,
+    iucn: ov.iucn ?? sp.iucn,
+    localities: ov.localities ?? sp.localities,
+    acoustic: {
+      ...sp.acoustic,
+      audioUrl: ov.audioUrl ?? sp.acoustic.audioUrl,
+    },
+  };
+}
+
+export async function getEffectiveCatalogD1(db: D1Database): Promise<SpeciesCardData[]> {
+  await ensureD1Ready(db);
+  const [ovRes, customRes, delRes] = await Promise.all([
+    db.prepare(`SELECT species_id, data_json FROM species_overrides`).all<{
+      species_id: string;
+      data_json: string;
+    }>(),
+    db.prepare(`SELECT species_id, data_json FROM custom_species`).all<{
+      species_id: string;
+      data_json: string;
+    }>(),
+    db.prepare(`SELECT species_id FROM deleted_species`).all<{ species_id: string }>(),
+  ]);
+
+  const deletedIds = new Set((delRes.results ?? []).map((r) => r.species_id));
+  const overrides = new Map<string, SpeciesOverride>();
+  for (const row of ovRes.results ?? []) {
+    try {
+      overrides.set(row.species_id, JSON.parse(row.data_json) as SpeciesOverride);
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+
+  const map = new Map<string, SpeciesCardData>();
+  for (const sp of BASE_CATALOG_SPECIES) {
+    if (!deletedIds.has(sp.id)) map.set(sp.id, sp);
+  }
+  for (const row of customRes.results ?? []) {
+    if (deletedIds.has(row.species_id)) continue;
+    try {
+      map.set(row.species_id, JSON.parse(row.data_json) as SpeciesCardData);
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+
+  return Array.from(map.values())
+    .map((sp) => applySpeciesOverride(sp, overrides.get(sp.id)))
+    .sort((a, b) => Number(a.plateNumber) - Number(b.plateNumber));
+}
+
+export async function getConfigJsonD1<T>(db: D1Database, key: string, fallback: T): Promise<T> {
+  await ensureD1Ready(db);
+  const row = await db
+    .prepare(`SELECT value FROM app_config WHERE key = ?`)
+    .bind(key)
+    .first<{ value: string }>();
+  if (!row?.value) return fallback;
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function setConfigJsonD1(db: D1Database, key: string, value: unknown): Promise<void> {
+  await db
+    .prepare(`INSERT OR REPLACE INTO app_config (key, value, updated_at) VALUES (?, ?, datetime('now'))`)
+    .bind(key, typeof value === 'string' ? value : JSON.stringify(value))
+    .run();
+}
+
+export function mapDbRowToPiece(row: Record<string, unknown>): AdminPieceRecord {
+  let plates: string[] = [];
+  try {
+    plates = JSON.parse(String(row.plates_json ?? '[]')) as string[];
+  } catch {
+    plates = [];
+  }
+  return {
+    code: String(row.code),
+    pin: String(row.pin),
+    label: String(row.label),
+    plates,
+    status: (String(row.status) as AdminPieceRecord['status']) || 'Disponible',
+    lotPrefix: String(row.lot_prefix),
+    lotCategory: (String(row.lot_category) as LotCategory) || 'comercial',
+    lotName: String(row.lot_name),
+    uses: Number(row.uses ?? 0),
+    scans: Number(row.scans ?? 0),
+    commercialReturnCount: Number(row.commercial_return_count ?? 0),
+    createdAt: String(row.created_at),
+    validatedAt: row.validated_at ? String(row.validated_at) : undefined,
+    albumCode: row.album_code ? String(row.album_code) : undefined,
+    collectorName: row.collector_name ? String(row.collector_name) : undefined,
+    collectorEmail: row.collector_email ? String(row.collector_email) : undefined,
+    collectorWhatsapp: row.collector_whatsapp ? String(row.collector_whatsapp) : undefined,
+    nfcTagUid: row.nfc_tag_uid ? String(row.nfc_tag_uid) : undefined,
+    nfcWrittenAt: row.nfc_written_at ? String(row.nfc_written_at) : undefined,
+    nfcProtected: Boolean(row.nfc_protected),
+  };
+}
+
+export async function listFieldCodesD1(db: D1Database): Promise<AdminPieceRecord[]> {
+  await ensureD1Ready(db);
+  const res = await db.prepare(`SELECT * FROM field_codes`).all();
+  return (res.results ?? []).map(mapDbRowToPiece);
+}
+
+export async function listLotsD1(db: D1Database): Promise<LotDefinition[]> {
+  await ensureD1Ready(db);
+  const res = await db.prepare(`SELECT id, prefix, name, category, is_custom FROM lots`).all<{
+    id: string;
+    prefix: string;
+    name: string;
+    category: LotCategory;
+    is_custom: number;
+  }>();
+  return (res.results ?? []).map((r) => ({
+    id: r.id,
+    prefix: r.prefix,
+    name: r.name,
+    category: r.category,
+    ...(r.is_custom ? { isCustom: true } : {}),
+  }));
+}
+
+export async function listCollectorsD1(db: D1Database): Promise<CollectorRecord[]> {
+  await ensureD1Ready(db);
+  const res = await db
+    .prepare(`SELECT * FROM collectors ORDER BY created_at DESC`)
+    .all<Record<string, unknown>>();
+  return (res.results ?? []).map((r) => {
+    let speciesNames: string[] = [];
+    try {
+      speciesNames = JSON.parse(String(r.species_names_json ?? '[]')) as string[];
+    } catch {
+      speciesNames = [];
+    }
+    return {
+      albumCode: String(r.album_code),
+      name: String(r.name),
+      email: String(r.email ?? ''),
+      whatsapp: String(r.whatsapp ?? ''),
+      piecesValidated: Number(r.pieces_validated ?? 0),
+      speciesNames,
+      firstOriginCategory: (String(r.first_origin_category) as LotCategory) || 'comercial',
+      subsequentCommercialCount: Number(r.subsequent_commercial_count ?? 0),
+      createdAt: String(r.created_at),
+    };
+  });
+}
+
+export function mapDbRowToSighting(r: Record<string, unknown>): SyncedSightingRecord {
+  return {
+    id: String(r.id),
+    speciesId: String(r.species_id),
+    commonName: String(r.common_name),
+    scientificName: String(r.scientific_name ?? ''),
+    plateNumber: String(r.plate_number ?? '00'),
+    locality: String(r.locality),
+    lat: Number(r.lat),
+    lng: Number(r.lng),
+    observedAt: String(r.observed_at),
+    notes: String(r.notes ?? ''),
+    source: r.source === 'gps' ? 'gps' : 'manual',
+    photoDataUrl: r.photo_data_url ? String(r.photo_data_url) : undefined,
+    soundSessionId: r.sound_session_id ? String(r.sound_session_id) : undefined,
+    syncedAt: String(r.synced_at),
+    explorerLabel: r.explorer_label ? String(r.explorer_label) : 'Explorador de Campo',
+  };
+}
+
+export async function listSightingsD1(db: D1Database): Promise<SyncedSightingRecord[]> {
+  await ensureD1Ready(db);
+  const res = await db
+    .prepare(`SELECT * FROM sightings ORDER BY observed_at DESC`)
+    .all<Record<string, unknown>>();
+  return (res.results ?? []).map(mapDbRowToSighting);
+}
+
+export async function buildSightingsSummaryD1(db: D1Database) {
+  const list = await listSightingsD1(db);
+  const lastRow = await db
+    .prepare(`SELECT value FROM app_config WHERE key = 'last_sync_timestamp'`)
+    .first<{ value: string }>();
+  const byLocality: Record<string, number> = {};
+  const bySpecies: Record<string, { commonName: string; plateNumber: string; count: number }> = {};
+
+  for (const s of list) {
+    byLocality[s.locality] = (byLocality[s.locality] ?? 0) + 1;
+    if (!bySpecies[s.speciesId]) {
+      bySpecies[s.speciesId] = {
+        commonName: s.commonName,
+        plateNumber: s.plateNumber,
+        count: 0,
+      };
+    }
+    bySpecies[s.speciesId].count += 1;
+  }
+
+  return {
+    totalSynced: list.length,
+    lastSyncAt: lastRow?.value || new Date().toISOString(),
+    byLocality,
+    bySpecies: Object.entries(bySpecies)
+      .map(([speciesId, info]) => ({ speciesId, ...info }))
+      .sort((a, b) => b.count - a.count),
+    sightings: list,
+  };
+}
+
+export async function buildFullMetricsD1(db: D1Database) {
+  const [catalog, pieces, collectors, extraRows, sightingsSummary] = await Promise.all([
+    getEffectiveCatalogD1(db),
+    listFieldCodesD1(db),
+    listCollectorsD1(db),
+    db.prepare(`SELECT species_id, scans FROM species_extra_scans`).all<{
+      species_id: string;
+      scans: number;
+    }>(),
+    buildSightingsSummaryD1(db),
+  ]);
+
+  const extraMap = new Map<string, number>(
+    (extraRows.results ?? []).map((r) => [r.species_id, Number(r.scans ?? 0)])
+  );
+
+  const availableCount = pieces.filter((p) => p.status === 'Disponible').length;
+  const pendingCount = pieces.filter((p) => p.status === 'Pendiente').length;
+  const validatedCount = pieces.filter((p) => p.status === 'Validado').length;
+  const totalPieces = pieces.length;
+  const conversionPct = totalPieces > 0 ? Number(((validatedCount / totalPieces) * 100).toFixed(1)) : 0;
+
+  const extraScansSum = Array.from(extraMap.values()).reduce((acc, v) => acc + v, 0);
+  const pieceScansSum = pieces.reduce((acc, p) => acc + p.scans, 0);
+  const totalScans = pieceScansSum + extraScansSum;
+  const avgScansPerSpecies =
+    catalog.length > 0 ? Number((totalScans / catalog.length).toFixed(1)) : 0;
+  const avgPiecesPerAlbum =
+    collectors.length > 0
+      ? Number(
+          (
+            collectors.reduce((acc, c) => acc + c.piecesValidated, 0) / collectors.length
+          ).toFixed(1)
+        )
+      : 0;
+
+  const categories: LotCategory[] = ['comercial', 'promocional', 'familiar', 'asociado', 'operador'];
+  const byLotCategory = categories.map((cat) => {
+    const matching = pieces.filter((p) => p.lotCategory === cat);
+    const val = matching.filter((p) => p.status === 'Validado').length;
+    const avail = matching.filter((p) => p.status === 'Disponible').length;
+    const scans = matching.reduce((acc, p) => acc + p.scans, 0);
+    const commercialReturnCount = matching.reduce((acc, p) => acc + p.commercialReturnCount, 0);
+    const pct = matching.length > 0 ? Number(((val / matching.length) * 100).toFixed(1)) : 0;
+    return {
+      category: cat,
+      label: LOT_CATEGORY_LABELS[cat],
+      issuedCount: matching.length,
+      validatedCount: val,
+      availableCount: avail,
+      conversionPct: pct,
+      totalScans: scans,
+      commercialReturnCount,
+    };
+  });
+
+  const speciesStats = catalog.map((sp) => {
+    const spPieces = pieces.filter((p) => p.plates.includes(sp.plateNumber));
+    const singlePlatePieces = pieces.filter(
+      (p) => p.plates.length === 1 && p.plates[0] === sp.plateNumber
+    );
+    const scoped = singlePlatePieces.length > 0 ? singlePlatePieces : spPieces;
+    const valPieces = scoped.filter((p) => p.status === 'Validado').length;
+    const availPieces = scoped.filter((p) => p.status === 'Disponible').length;
+    const scansFromPieces = singlePlatePieces.reduce((acc, p) => acc + p.scans, 0);
+    const scans = scansFromPieces + (extraMap.get(sp.id) ?? 0);
+    return {
+      id: sp.id,
+      plateNumber: sp.plateNumber,
+      commonName: sp.commonName,
+      series: sp.series,
+      scans,
+      totalPieces: scoped.length,
+      validatedPieces: valPieces,
+      availablePieces: availPieces,
+    };
+  });
+
+  const stockAlerts = speciesStats.filter((s) => s.availablePieces === 0);
+  const promoMonitor = pieces.filter((p) => p.lotCategory !== 'comercial');
+  const promoValidated = promoMonitor.filter((p) => p.status === 'Validado').length;
+  const familiesWithReturn = collectors.filter(
+    (c) => c.firstOriginCategory !== 'comercial' && c.subsequentCommercialCount > 0
+  ).length;
+  const totalCommercialReturn = collectors.reduce(
+    (acc, c) => acc + c.subsequentCommercialCount,
+    0
+  );
+
+  return {
+    summary: {
+      totalSpecies: catalog.length,
+      totalPieces,
+      availableCount,
+      pendingCount,
+      validatedCount,
+      conversionPct,
+      totalScans,
+      avgScansPerSpecies,
+      totalCollectors: collectors.length,
+      avgPiecesPerAlbum,
+    },
+    byLotCategory,
+    speciesStats,
+    topScans: [...speciesStats].sort((a, b) => b.scans - a.scans).slice(0, 8),
+    topValidated: [...speciesStats]
+      .sort((a, b) => b.validatedPieces - a.validatedPieces || Number(a.plateNumber) - Number(b.plateNumber))
+      .slice(0, 8),
+    stockAlerts,
+    collectors,
+    promoMonitor: {
+      totalEmitted: promoMonitor.length,
+      activatedCount: promoValidated,
+      activationPct:
+        promoMonitor.length > 0
+          ? Number(((promoValidated / promoMonitor.length) * 100).toFixed(1))
+          : 0,
+      familiesWithReturn,
+      subsequentSold: totalCommercialReturn,
+      rows: promoMonitor,
+    },
+    sightings: sightingsSummary,
+  };
+}
+
+export async function listSoundSessionsD1(db: D1Database): Promise<OnlineSoundSessionRecord[]> {
+  await ensureD1Ready(db);
+  const res = await db
+    .prepare(`SELECT * FROM sound_sessions ORDER BY recorded_at DESC`)
+    .all<Record<string, unknown>>();
+  return (res.results ?? []).map((r) => {
+    let species: OnlineSoundSessionRecord['species'] = [];
+    try {
+      species = JSON.parse(String(r.species_json ?? '[]')) as OnlineSoundSessionRecord['species'];
+    } catch {
+      species = [];
+    }
+    return {
+      id: String(r.id),
+      title: String(r.title),
+      locality: String(r.locality),
+      lat: r.lat !== null && r.lat !== undefined ? Number(r.lat) : null,
+      lng: r.lng !== null && r.lng !== undefined ? Number(r.lng) : null,
+      week: Number(r.week ?? 1),
+      durationSec: Number(r.duration_sec ?? 3),
+      recordedAt: String(r.recorded_at),
+      authorLabel: String(r.author_label ?? 'Naturalista de campo'),
+      audioUrl: String(r.audio_url),
+      species,
+    };
+  });
+}
