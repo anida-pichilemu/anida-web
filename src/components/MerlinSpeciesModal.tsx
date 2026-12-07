@@ -1,13 +1,9 @@
 import React from 'react';
 import {
-  Bird,
+  BookOpen,
   Camera,
   Clock,
-  Compass,
   Feather,
-  Info,
-  Layers,
-  MapPin,
   Play,
   Share2,
   Sparkles,
@@ -33,10 +29,14 @@ interface MerlinSpeciesModalProps {
   playingMomentId: string | null;
   savingForShare: boolean;
   shareFeedback: string | null;
+  isAnidaUnlocked?: boolean;
+  isTempPreviewExhausted?: boolean;
+  tempRemainingSec?: number | null;
   onClose: () => void;
   onPlayMoment: (moment: SoundSessionMoment) => void;
   onShareSpeciesMoments: (entry: MerlinModalSpeciesInput, moment?: SoundSessionMoment) => void;
   onOpenPostcard?: (entry: MerlinModalSpeciesInput) => void;
+  onOpenAnidaCard?: (species: SpeciesCardData) => void;
 }
 
 export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
@@ -44,10 +44,14 @@ export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
   playingMomentId,
   savingForShare,
   shareFeedback,
+  isAnidaUnlocked = false,
+  isTempPreviewExhausted = false,
+  tempRemainingSec = null,
   onClose,
   onPlayMoment,
   onShareSpeciesMoments,
   onOpenPostcard,
+  onOpenAnidaCard,
 }) => {
   const sp = entry.anidaSpecies;
   const { photoUrl, commonName: resolvedCommonName, extract, fieldTraits, onImageError } =
@@ -252,7 +256,7 @@ export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
             )}
           </div>
 
-          {/* Protected ANIDA Collection Teaser (No direct unlock to preserve album collecting) */}
+          {/* Protected ANIDA Collection Access (3-Minute Temporary Acoustic Preview or Unlocked View) */}
           {sp && (
             <div className="rounded-2xl border border-[#c8a642]/60 bg-[#fffbeb] p-4 text-xs text-[#1b362d]">
               <div className="flex items-center gap-2 font-semibold text-[#8c5a3c]">
@@ -260,11 +264,31 @@ export const MerlinSpeciesModal: React.FC<MerlinSpeciesModalProps> = ({
                 <span>Especie presente en la Colección ANIDA · Serie {sp.series}</span>
               </div>
               <p className="mt-1.5 leading-relaxed text-[#1b362d]/85">
-                Esta especie cuenta con una pieza física y lámina ilustrada de taller en el catálogo
-                ANIDA (Lámina #{sp.plateNumber}). Para descubrir su grabado original, ficha técnica
-                y audio de estudio en tu álbum, escanea tu pieza física con NFC o ingresa tu código
-                en la sección <strong>Álbum</strong>.
+                {isAnidaUnlocked
+                  ? `Ya tienes desbloqueada la Lámina #${sp.plateNumber} en tu álbum ANIDA.`
+                  : isTempPreviewExhausted
+                    ? `Finalizó tu vista previa de 3 minutos para la Lámina #${sp.plateNumber}. Escanea tu pieza física con NFC o ingresa tu código en Álbum para tenerla siempre.`
+                    : `Esta especie cuenta con lámina ilustrada y audio de estudio en el catálogo ANIDA (Lámina #${sp.plateNumber}). Por haberla detectado en terreno puedes explorar su ficha temporalmente durante 3 minutos.`}
               </p>
+
+              {onOpenAnidaCard && (isAnidaUnlocked || !isTempPreviewExhausted) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAnidaCard(sp)}
+                  className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b362d] px-4 py-2 text-xs font-semibold text-[#fffdf9] transition-colors hover:bg-[#24463b]"
+                >
+                  <BookOpen className="h-4 w-4 text-[#c8a642]" aria-hidden="true" />
+                  <span>
+                    {isAnidaUnlocked
+                      ? `Abrir Lámina #${sp.plateNumber} en mi álbum`
+                      : typeof tempRemainingSec === 'number' && tempRemainingSec > 0
+                        ? `Seguir viendo ficha ANIDA (${Math.floor(tempRemainingSec / 60)}:${String(
+                            tempRemainingSec % 60
+                          ).padStart(2, '0')} rest.)`
+                        : `Ver ficha ANIDA (acceso temporal 3 min)`}
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>

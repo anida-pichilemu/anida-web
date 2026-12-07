@@ -20,6 +20,7 @@ interface ZoomModalProps {
   species: SpeciesCardData | null;
   unlockedSpecies?: SpeciesCardData[];
   onSelectSpecies?: (species: SpeciesCardData) => void;
+  tempRemainingSec?: number | null;
   onClose: () => void;
 }
 
@@ -41,6 +42,7 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
   species,
   unlockedSpecies = [],
   onSelectSpecies,
+  tempRemainingSec = null,
   onClose,
 }) => {
   const [zoom, setZoom] = useState(1);
@@ -391,7 +393,7 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
       />
 
       {/* Quiet Curatorial Header Ribbon */}
-      <div className="relative z-10 mb-2.5 flex w-full max-w-[540px] items-center justify-between gap-3 px-1 text-xs text-[#f7f4eb]/80">
+      <div className="relative z-10 mb-2.5 flex w-full max-w-[540px] flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#f7f4eb]/80">
         <div className="flex min-w-0 items-center gap-2 truncate">
           <span className="font-semibold tabular-nums text-[#c8a642]">
             Lámina {species.plateNumber}
@@ -404,7 +406,13 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
           </span>
         </div>
 
-        {onSelectSpecies && unlockedSpecies.length > 1 && (
+        {typeof tempRemainingSec === 'number' && tempRemainingSec >= 0 && (
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#c8a642]/70 bg-[#1b362d]/95 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#f8efd4] shadow-sm">
+            <span>Vista previa bioacústica · {formatSeconds(tempRemainingSec)}</span>
+          </div>
+        )}
+
+        {onSelectSpecies && unlockedSpecies.length > 1 && tempRemainingSec === null && (
           <div className="flex shrink-0 items-center gap-1 sm:hidden">
             <button
               type="button"
@@ -428,7 +436,7 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
 
       {/* Exhibition Stage with Flanking Gallery Arrows */}
       <div className="relative z-10 flex items-center justify-center gap-4">
-        {onSelectSpecies && unlockedSpecies.length > 1 && (
+        {onSelectSpecies && unlockedSpecies.length > 1 && tempRemainingSec === null && (
           <button
             type="button"
             onClick={() => handleNavigate(prevSpecies)}
@@ -744,7 +752,7 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
           </div>
         </div>
 
-        {onSelectSpecies && unlockedSpecies.length > 1 && (
+        {onSelectSpecies && unlockedSpecies.length > 1 && tempRemainingSec === null && (
           <button
             type="button"
             onClick={() => handleNavigate(nextSpecies)}

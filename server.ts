@@ -2764,13 +2764,19 @@ async function startServer() {
     if (!/^SND-[A-Z0-9-]+$/i.test(id) || !SOUND_SESSIONS.has(id)) {
       return res.status(404).json({ ok: false, message: 'Audio no encontrado.' });
     }
+    const mp3Path = path.join(SESSIONS_AUDIO_DIR, `${id}.mp3`);
     const wavPath = path.join(SESSIONS_AUDIO_DIR, `${id}.wav`);
-    if (!fs.existsSync(wavPath)) {
-      return res.status(404).json({ ok: false, message: 'Archivo de audio no disponible en disco.' });
+    if (fs.existsSync(mp3Path)) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.sendFile(mp3Path);
     }
-    res.setHeader('Content-Type', 'audio/wav');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    return res.sendFile(wavPath);
+    if (fs.existsSync(wavPath)) {
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.sendFile(wavPath);
+    }
+    return res.status(404).json({ ok: false, message: 'Archivo de audio no disponible en disco.' });
   });
 
   app.post('/api/sound-sessions', (req, res) => {
@@ -2784,6 +2790,7 @@ async function startServer() {
         durationSec: number;
         authorLabel: string;
         audioBase64: string;
+        audioMimeType: string;
         species: OnlineSoundSessionRecord['species'];
       }>;
 
@@ -2801,9 +2808,27 @@ async function startServer() {
         fs.mkdirSync(SESSIONS_AUDIO_DIR, { recursive: true });
       }
 
+      const isRiffWav =
+        audioBuffer.byteLength >= 12 &&
+        audioBuffer[0] === 0x52 &&
+        audioBuffer[1] === 0x49 &&
+        audioBuffer[2] === 0x46 &&
+        audioBuffer[3] === 0x46;
+      const isMp3 =
+        !isRiffWav &&
+        ((audioBuffer.byteLength >= 3 &&
+          audioBuffer[0] === 0x49 &&
+          audioBuffer[1] === 0x44 &&
+          audioBuffer[2] === 0x33) ||
+          (audioBuffer.byteLength >= 2 &&
+            audioBuffer[0] === 0xff &&
+            (audioBuffer[1] & 0xe0) === 0xe0) ||
+          String(body.audioMimeType || '').toLowerCase().includes('mpeg'));
+
+      const ext = isMp3 ? 'mp3' : 'wav';
       const id = `SND-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(4)}`;
-      const wavPath = path.join(SESSIONS_AUDIO_DIR, `${id}.wav`);
-      fs.writeFileSync(wavPath, audioBuffer);
+      const audioPath = path.join(SESSIONS_AUDIO_DIR, `${id}.${ext}`);
+      fs.writeFileSync(audioPath, audioBuffer);
 
       const locality =
         typeof body.locality === 'string' && body.locality.trim()
@@ -2876,12 +2901,14 @@ async function startServer() {
       return res.status(404).json({ ok: false, message: 'Sesión no encontrada.' });
     }
     SOUND_SESSIONS.delete(id);
-    const wavPath = path.join(SESSIONS_AUDIO_DIR, `${id}.wav`);
-    if (fs.existsSync(wavPath)) {
-      try {
-        fs.unlinkSync(wavPath);
-      } catch {
-        // Ignore file delete edge cases
+    for (const ext of ['mp3', 'wav']) {
+      const audioPath = path.join(SESSIONS_AUDIO_DIR, `${id}.${ext}`);
+      if (fs.existsSync(audioPath)) {
+        try {
+          fs.unlinkSync(audioPath);
+        } catch {
+          // Ignore file delete edge cases
+        }
       }
     }
     persistStore();

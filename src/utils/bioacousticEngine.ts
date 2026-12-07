@@ -1,3 +1,4 @@
+import { Mp3Encoder } from '@breezystack/lamejs';
 import type { SpeciesCardData } from '../types/species';
 
 export interface AcousticSignature {
@@ -424,6 +425,89 @@ export function encodeCompactSharedWavBlob(
   }
 
   return encodeWavBlob([resampled], targetRate);
+}
+
+/**
+ * Encodes live/recorded mono audio chunks into lightweight MP3 (32 kHz, 96 kbps ~12 KB/s)
+ * compatible across iOS Safari, Android Chrome, Windows, and macOS.
+ * Preserves bird vocalizations up to 16 kHz while cutting file size ~8x compared to WAV.
+ */
+export function encodeMp3Blob(
+  chunks: Float32Array[],
+  srcSampleRate: number,
+  targetRate = 32000,
+  kbps = 96
+): Blob {
+  if (chunks.length === 0 || srcSampleRate <= 0) {
+    return new Blob([], { type: 'audio/mpeg' });
+  }
+
+  try {
+    const totalSrcSamples = chunks.reduce((acc, c) => acc + c.length, 0);
+    if (totalSrcSamples === 0) {
+      return new Blob([], { type: 'audio/mpeg' });
+    }
+
+    const merged = new Float32Array(totalSrcSamples);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.length;
+    }
+
+    // MPEG-1 Layer III standard rates: 32000, 44100, 48000 Hz
+    const safeTargetRate =
+      targetRate === 48000 || targetRate === 44100 || targetRate === 32000 ? targetRate : 32000;
+
+    let resampled: Float32Array;
+    if (srcSampleRate === safeTargetRate) {
+      resampled = merged;
+    } else {
+      const ratio = srcSampleRate / safeTargetRate;
+      const targetLen = Math.max(1, Math.round(merged.length / ratio));
+      resampled = new Float32Array(targetLen);
+      const lastIdx = merged.length - 1;
+      for (let i = 0; i < targetLen; i++) {
+        const pos = i * ratio;
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(lastIdx, i0 + 1);
+        const frac = pos - i0;
+        resampled[i] = merged[i0] * (1 - frac) + merged[i1] * frac;
+      }
+    }
+
+    const pcm16 = new Int16Array(resampled.length);
+    for (let i = 0; i < resampled.length; i++) {
+      const clamped = Math.max(-1, Math.min(1, resampled[i]));
+      pcm16[i] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
+    }
+
+    const encoder = new Mp3Encoder(1, safeTargetRate, kbps);
+    const mp3Buffers: ArrayBuffer[] = [];
+    const frameBlock = 1152;
+
+    for (let i = 0; i < pcm16.length; i += frameBlock) {
+      const chunk = pcm16.subarray(i, Math.min(pcm16.length, i + frameBlock));
+      const encoded = encoder.encodeBuffer(chunk);
+      if (encoded.length > 0) {
+        const copy = new Uint8Array(encoded.length);
+        copy.set(encoded);
+        mp3Buffers.push(copy.buffer);
+      }
+    }
+
+    const tail = encoder.flush();
+    if (tail.length > 0) {
+      const copy = new Uint8Array(tail.length);
+      copy.set(tail);
+      mp3Buffers.push(copy.buffer);
+    }
+
+    return new Blob(mp3Buffers, { type: 'audio/mpeg' });
+  } catch {
+    // Fallback cleanly to compact WAV only if MP3 encoder encounters an edge case
+    return encodeCompactSharedWavBlob(chunks, srcSampleRate, 24000);
+  }
 }
 
 export async function blobToBase64(blob: Blob): Promise<string> {

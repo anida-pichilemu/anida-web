@@ -32,8 +32,7 @@ import {
   blobToBase64,
   buildGeoSeasonalContext,
   CHILEAN_BIRDNET_COMMON_NAMES,
-  encodeCompactSharedWavBlob,
-  encodeWavBlob,
+  encodeMp3Blob,
   extractLatestResampled48kHzWindow,
   resampleMonoPcmTo48kHz,
   resolveAnidaSpeciesFromBirdNet,
@@ -54,6 +53,10 @@ interface EscucharViewProps {
   unlockedIds: Set<string>;
   onRequestUnlock: (species: SpeciesCardData) => void;
   onZoomSpecies: (species: SpeciesCardData) => void;
+  onOpenTempAnidaPreview?: (species: SpeciesCardData) => void;
+  activeTempPreviewSpeciesId?: string | null;
+  activeTempPreviewRemainingSec?: number | null;
+  exhaustedTempPreviewIds?: Set<string>;
   initialSessionId?: string;
   initialSpeciesKey?: string;
   initialSeekSec?: number | null;
@@ -122,10 +125,14 @@ interface DetectedBirdRowProps {
   playbackSrc: string | null;
   activePlayingMomentId: string | null;
   canSaveOrDownload: boolean;
+  isAnidaUnlocked: boolean;
+  isTempPreviewExhausted: boolean;
   onOpenMerlin: (key: string) => void;
   onPlayMomentAt: (moment: SoundSessionMoment) => void;
   onOpenPostcard: (det: SessionSpeciesDetection) => void;
   onShareSpecies: (det: SessionSpeciesDetection, moment?: SoundSessionMoment) => void;
+  onOpenAnidaCard?: (species: SpeciesCardData) => void;
+  onDismiss: (key: string) => void;
 }
 
 const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
@@ -138,10 +145,14 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
   playbackSrc,
   activePlayingMomentId,
   canSaveOrDownload,
+  isAnidaUnlocked,
+  isTempPreviewExhausted,
   onOpenMerlin,
   onPlayMomentAt,
   onOpenPostcard,
   onShareSpecies,
+  onOpenAnidaCard,
+  onDismiss,
 }) => {
   const { photoUrl, commonName, onImageError } = useResolvedBirdInfo(
     det.scientificName,
@@ -155,6 +166,7 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
   const isHighlighted = isSingingLive || isSingingInPlayback;
   const resolvedDet: SessionSpeciesDetection =
     commonName !== det.commonName ? { ...det, commonName } : det;
+  const isLowConfidence = det.bestConfidence < 65;
 
   return (
     <article
@@ -204,54 +216,70 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#1b362d]/70">
               <span className="italic">{det.scientificName}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold tabular-nums text-[#1b362d]">
+              <span
+                className={`font-semibold tabular-nums ${
+                  isLowConfidence ? 'text-[#8c5a3c]' : 'text-[#1b362d]'
+                }`}
+              >
                 {det.bestConfidence}%
               </span>
             </div>
           </button>
 
-          {det.moments.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {det.moments.slice(0, 4).map((m) => {
-                const isMPlaying = activePlayingMomentId === m.id && isPlaybackPlaying;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={!playbackSrc || listening}
-                    onClick={() => onPlayMomentAt(m)}
-                    title={`Reproducir desde ${m.timeLabel} (${m.confidence}%)`}
-                    className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums transition-colors disabled:opacity-50 ${
-                      isMPlaying
-                        ? 'border-[#1b362d] bg-[#1b362d] text-[#fffdf9]'
-                        : 'border-[#e2dac8] bg-[#f7f4eb] text-[#1b362d] hover:border-[#c8a642]'
-                    }`}
-                  >
-                    <Play className="h-2.5 w-2.5 fill-current" />
-                    <span>{m.timeLabel}</span>
-                  </button>
-                );
-              })}
-              {det.moments.length > 4 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {det.moments.slice(0, 4).map((m) => {
+              const isMPlaying = activePlayingMomentId === m.id && isPlaybackPlaying;
+              return (
                 <button
+                  key={m.id}
                   type="button"
-                  onClick={() => onOpenMerlin(det.key)}
-                  className="text-[11px] font-semibold text-[#8c5a3c] hover:underline"
+                  disabled={!playbackSrc || listening}
+                  onClick={() => onPlayMomentAt(m)}
+                  title={`Reproducir desde ${m.timeLabel} (${m.confidence}%)`}
+                  className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold tabular-nums transition-colors disabled:opacity-50 ${
+                    isMPlaying
+                      ? 'border-[#1b362d] bg-[#1b362d] text-[#fffdf9]'
+                      : 'border-[#e2dac8] bg-[#f7f4eb] text-[#1b362d] hover:border-[#c8a642]'
+                  }`}
                 >
-                  +{det.moments.length - 4} más
+                  <Play className="h-2.5 w-2.5 fill-current" />
+                  <span>{m.timeLabel}</span>
                 </button>
-              )}
-            </div>
-          )}
+              );
+            })}
+            {det.moments.length > 4 && (
+              <button
+                type="button"
+                onClick={() => onOpenMerlin(det.key)}
+                className="text-[11px] font-semibold text-[#8c5a3c] hover:underline"
+              >
+                +{det.moments.length - 4} más
+              </button>
+            )}
+            {det.anidaSpecies && onOpenAnidaCard && (isAnidaUnlocked || !isTempPreviewExhausted) && (
+              <button
+                type="button"
+                onClick={() => onOpenAnidaCard(det.anidaSpecies!)}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-[#c8a642]/70 bg-[#fffbeb] px-2 py-0.5 text-[11px] font-semibold text-[#8c5a3c] hover:bg-[#f8efd4]"
+              >
+                <BookOpen className="h-3 w-3 text-[#c8a642]" aria-hidden="true" />
+                <span>
+                  {isAnidaUnlocked
+                    ? `Lám. ${det.anidaSpecies.plateNumber}`
+                    : `Ficha ANIDA · 3 min`}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => onOpenPostcard(resolvedDet)}
             title={`Sacar foto y crear Postal de Campo de ${commonName}`}
             aria-label={`Crear Postal de Campo de ${commonName}`}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#c8a642]/70 bg-[#f8efd4]/70 px-2.5 text-xs font-semibold text-[#1b362d] hover:bg-[#f8efd4]"
+            className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-[#c8a642]/70 bg-[#f8efd4]/70 px-2 text-xs font-semibold text-[#1b362d] hover:bg-[#f8efd4]"
           >
             <Camera className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
             <span className="hidden sm:inline">Postal</span>
@@ -263,7 +291,7 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
               onClick={() => onShareSpecies(resolvedDet, det.moments[0])}
               title={`Compartir cantos de ${commonName}`}
               aria-label={`Compartir cantos de ${commonName}`}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#f7f4eb] text-[#1b362d] hover:border-[#c8a642]"
+              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#f7f4eb] text-[#1b362d] hover:border-[#c8a642]"
             >
               <Share2 className="h-4 w-4 text-[#8c5a3c]" />
             </button>
@@ -274,10 +302,20 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
             onClick={() => onOpenMerlin(det.key)}
             title="Ver ficha de identificación en campo"
             aria-label={`Ver características de ${commonName}`}
-            className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-[#e2dac8] bg-[#fffdf9] px-2.5 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642]"
+            className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-[#e2dac8] bg-[#fffdf9] px-2 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642]"
           >
             <Info className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
             <span className="hidden sm:inline">Guía</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDismiss(det.key)}
+            title="Descartar posible falso positivo"
+            aria-label={`Descartar ${commonName}`}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d]/60 hover:border-[#8c5a3c] hover:text-[#8c5a3c]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -342,6 +380,10 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   unlockedIds,
   onRequestUnlock,
   onZoomSpecies,
+  onOpenTempAnidaPreview,
+  activeTempPreviewSpeciesId = null,
+  activeTempPreviewRemainingSec = null,
+  exhaustedTempPreviewIds,
   initialSessionId,
   initialSpeciesKey,
   initialSeekSec,
@@ -379,10 +421,11 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     sensitivity: number;
     minConfidence: number;
   }>({
-    territorialFilter: false,
+    territorialFilter: true,
     sensitivity: 1.0,
     minConfidence: 0.25,
   });
+  const dismissedKeysRef = useRef<Set<string>>(new Set());
 
   // View submode: live workbench vs saved online sessions library
   const [subView, setSubView] = useState<'field' | 'library'>('field');
@@ -410,12 +453,12 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const [engineStage, setEngineStage] = useState<string>('Verificando...');
   const [engineError, setEngineError] = useState<string | null>(null);
 
-  // Calibration & Settings drawer (hidden by default)
+  // Calibration & Settings drawer (hidden by default; Chile birds filter active by default)
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [sensitivity, setSensitivity] = useState<number>(1.0);
   const [minConfidence, setMinConfidence] = useState<number>(0.25);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
-  const [territorialFilter, setTerritorialFilter] = useState<boolean>(false);
+  const [territorialFilter, setTerritorialFilter] = useState<boolean>(true);
   const geoContext = useMemo(() => buildGeoSeasonalContext(coords), [coords]);
   const [expectedLocalCount, setExpectedLocalCount] = useState<number | null>(null);
   const [topExpectedLocal, setTopExpectedLocal] = useState<BirdNetExpectedSpeciesItem[]>([]);
@@ -429,6 +472,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
 
   // Deduplicated session species & singing moments
   const [sessionSpecies, setSessionSpecies] = useState<SessionSpeciesDetection[]>([]);
+  const [dismissedCount, setDismissedCount] = useState<number>(0);
 
   // Online saved session + library state
   const [activeOnlineSession, setActiveOnlineSession] = useState<OnlineSoundSessionRecord | null>(
@@ -612,6 +656,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         const next = [...prev];
         for (const pred of predictions) {
           const key = pred.scientificName.toLowerCase();
+          if (dismissedKeysRef.current.has(key)) continue;
           const confPct = Math.round(pred.confidence * 100);
           const occPct =
             pred.occurrenceProb !== null ? Math.round(pred.occurrenceProb * 100) : null;
@@ -685,6 +730,38 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     },
     [speciesList]
   );
+
+  const handleDismissSpecies = useCallback((key: string) => {
+    const cleanKey = key.toLowerCase();
+    dismissedKeysRef.current.add(cleanKey);
+    setDismissedCount(dismissedKeysRef.current.size);
+    setSessionSpecies((prev) => prev.filter((item) => item.key !== cleanKey));
+    setMerlinModalKey((curr) => (curr === cleanKey ? null : curr));
+  }, []);
+
+  const handleDismissBelow65 = useCallback(() => {
+    setSessionSpecies((prev) => {
+      const removedKeys: string[] = [];
+      const kept = prev.filter((item) => {
+        if (item.bestConfidence < 65) {
+          removedKeys.push(item.key);
+          dismissedKeysRef.current.add(item.key);
+          return false;
+        }
+        return true;
+      });
+      if (removedKeys.length > 0) {
+        setDismissedCount(dismissedKeysRef.current.size);
+        setMerlinModalKey((curr) => (curr && removedKeys.includes(curr) ? null : curr));
+      }
+      return kept;
+    });
+  }, []);
+
+  const handleRestoreDismissed = useCallback(() => {
+    dismissedKeysRef.current.clear();
+    setDismissedCount(0);
+  }, []);
 
   // Initialize BirdNET V2.4 Web Worker
   useEffect(() => {
@@ -847,8 +924,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const prepareLocalPlaybackUrl = useCallback(() => {
     if (recordedChunksRef.current.length === 0) return;
     revokeLocalAudioUrl();
-    const wavBlob = encodeWavBlob(recordedChunksRef.current, sampleRateRef.current);
-    const url = URL.createObjectURL(wavBlob);
+    const mp3Blob = encodeMp3Blob(recordedChunksRef.current, sampleRateRef.current, 32000, 96);
+    const url = URL.createObjectURL(mp3Blob);
     localAudioUrlRef.current = url;
     const totalSamples = recordedChunksRef.current.reduce((a, c) => a + c.length, 0);
     const dur = totalSamples / Math.max(1, sampleRateRef.current);
@@ -1073,6 +1150,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     setElapsedSec(0);
     setRecordedSamples(0);
     setPaused(false);
+    dismissedKeysRef.current.clear();
+    setDismissedCount(0);
     setSessionSpecies([]);
 
     try {
@@ -1155,6 +1234,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
       setRecordedSamples(pcm48kAll.length);
       const totalDurSec = pcm48kAll.length / 48000;
       setElapsedSec(Math.round(totalDurSec));
+      dismissedKeysRef.current.clear();
+      setDismissedCount(0);
       setSessionSpecies([]);
       prepareLocalPlaybackUrl();
 
@@ -1220,22 +1301,23 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     setPaused((prev) => !prev);
   };
 
-  const handleDownloadWav = () => {
+  const handleDownloadAudio = () => {
     if (activeOnlineSession?.audioUrl) {
       const link = document.createElement('a');
       link.href = activeOnlineSession.audioUrl;
-      link.download = `${activeOnlineSession.id}.wav`;
+      link.download = `${activeOnlineSession.id}.mp3`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       return;
     }
     if (recordedChunksRef.current.length === 0) return;
-    const wavBlob = encodeWavBlob(recordedChunksRef.current, sampleRateRef.current);
-    const url = URL.createObjectURL(wavBlob);
+    const mp3Blob = encodeMp3Blob(recordedChunksRef.current, sampleRateRef.current, 32000, 96);
+    const ext = mp3Blob.type.includes('wav') ? 'wav' : 'mp3';
+    const url = URL.createObjectURL(mp3Blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `ANIDA-campo-${formatClock(elapsedSec).replace(':', '-')}.wav`;
+    link.download = `ANIDA-campo-${formatClock(elapsedSec).replace(':', '-')}.${ext}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1290,12 +1372,13 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     setSavingOnline(true);
     setShareFeedback(null);
     try {
-      const compactWav = encodeCompactSharedWavBlob(
+      const mp3Blob = encodeMp3Blob(
         recordedChunksRef.current,
         sampleRateRef.current,
-        24000
+        32000,
+        96
       );
-      const audioBase64 = await blobToBase64(compactWav);
+      const audioBase64 = await blobToBase64(mp3Blob);
       const totalSamples = recordedChunksRef.current.reduce((a, c) => a + c.length, 0);
       const durationSec = Math.max(
         1,
@@ -1318,6 +1401,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         durationSec,
         authorLabel: 'Naturalista de campo ANIDA',
         audioBase64,
+        audioMimeType: mp3Blob.type || 'audio/mpeg',
         species: sessionSpecies.map((sp) => ({
           key: sp.key,
           commonName: sp.commonName,
@@ -1797,7 +1881,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   {activeOnlineSession
                     ? activeOnlineSession.locality
                     : territorialFilter
-                      ? `Zona: ${geoContext.nearestLocality}`
+                      ? `Aves de Chile (${geoContext.nearestLocality})`
                       : 'Sin límite geográfico'}
                 </span>
               </button>
@@ -1807,9 +1891,9 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   ? activeOnlineSession.title
                   : territorialFilter
                     ? `Sem. ${geoContext.week}${
-                        expectedLocalCount !== null ? ` · ${expectedLocalCount} aves esperadas` : ''
+                        expectedLocalCount !== null ? ` · ${expectedLocalCount} aves en Chile` : ''
                       }`
-                    : 'Reconoce todas las aves sin filtrar por zona'}
+                    : 'Modo abierto (incluye aves de todo el mundo)'}
               </span>
             </div>
 
@@ -1854,7 +1938,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                     {territorialFilter ? (
                       <>
                         <MapPin className="h-3 w-3 text-[#c8a642]" aria-hidden="true" />
-                        <span>Limitado a {geoContext.nearestLocality}</span>
+                        <span>Solo aves de Chile ({geoContext.nearestLocality})</span>
                       </>
                     ) : (
                       <>
@@ -1927,9 +2011,9 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   <span className="text-xs font-medium text-[#1b362d]/80">Umbral:</span>
                   <div className="inline-flex rounded-lg bg-[#fffdf9] p-0.5">
                     {[
-                      { label: '20%', val: 0.2 },
                       { label: '25%', val: 0.25 },
                       { label: '45%', val: 0.45 },
+                      { label: '65%', val: 0.65 },
                     ].map((opt) => (
                       <button
                         key={opt.label}
@@ -2140,40 +2224,87 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
             </p>
           )}
 
-          {/* Merlin-Style Live & Playback Species Feed */}
+          {/* Species Feed with False-Positive Cleanup Controls */}
           <div className="mt-4">
+            {(sessionSpecies.length > 0 || dismissedCount > 0) && (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#e2dac8]/70 pb-2 text-xs">
+                <span className="font-semibold text-[#1b362d]/75 tabular-nums">
+                  {sessionSpecies.length}{' '}
+                  {sessionSpecies.length === 1 ? 'ave detectada' : 'aves detectadas'}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {sessionSpecies.some((sp) => sp.bestConfidence < 65) && (
+                    <button
+                      type="button"
+                      onClick={handleDismissBelow65}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#8c5a3c]/40 bg-[#f7f4eb] px-2.5 py-1 text-[11px] font-semibold text-[#8c5a3c] hover:border-[#8c5a3c]"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                      <span>Descartar &lt; 65%</span>
+                    </button>
+                  )}
+                  {dismissedCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleRestoreDismissed}
+                      className="text-[11px] font-medium text-[#1b362d]/65 hover:underline"
+                    >
+                      Permitir descartadas ({dismissedCount})
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {sessionSpecies.length > 0 ? (
               <div className="divide-y divide-[#e2dac8]/80">
-                {sessionSpecies.map((det) => (
-                  <DetectedBirdRow
-                    key={det.key}
-                    det={det}
-                    listening={listening}
-                    paused={paused}
-                    nowMs={nowMs}
-                    isPlaybackPlaying={isPlaybackPlaying}
-                    playbackCurrentSec={playbackCurrentSec}
-                    playbackSrc={playbackSrc}
-                    activePlayingMomentId={activePlayingMomentId}
-                    canSaveOrDownload={canSaveOrDownload}
-                    onOpenMerlin={(k) => setMerlinModalKey(k)}
-                    onPlayMomentAt={handlePlayMomentAt}
-                    onOpenPostcard={(resolvedDet) => setPostcardSpecies(resolvedDet)}
-                    onShareSpecies={(resolvedDet, moment) =>
-                      void handleShareSessionOrMoment(resolvedDet, moment)
-                    }
-                  />
-                ))}
+                {sessionSpecies.map((det) => {
+                  const sp = det.anidaSpecies;
+                  const isAnidaUnlocked = sp ? unlockedIds.has(sp.id) : false;
+                  const isTempPreviewExhausted = sp
+                    ? Boolean(exhaustedTempPreviewIds?.has(sp.id))
+                    : false;
+                  return (
+                    <DetectedBirdRow
+                      key={det.key}
+                      det={det}
+                      listening={listening}
+                      paused={paused}
+                      nowMs={nowMs}
+                      isPlaybackPlaying={isPlaybackPlaying}
+                      playbackCurrentSec={playbackCurrentSec}
+                      playbackSrc={playbackSrc}
+                      activePlayingMomentId={activePlayingMomentId}
+                      canSaveOrDownload={canSaveOrDownload}
+                      isAnidaUnlocked={isAnidaUnlocked}
+                      isTempPreviewExhausted={isTempPreviewExhausted}
+                      onOpenMerlin={(k) => setMerlinModalKey(k)}
+                      onPlayMomentAt={handlePlayMomentAt}
+                      onOpenPostcard={(resolvedDet) => setPostcardSpecies(resolvedDet)}
+                      onShareSpecies={(resolvedDet, moment) =>
+                        void handleShareSessionOrMoment(resolvedDet, moment)
+                      }
+                      onOpenAnidaCard={(anidaSp) => {
+                        if (unlockedIds.has(anidaSp.id)) {
+                          onZoomSpecies(anidaSp);
+                        } else {
+                          onOpenTempAnidaPreview?.(anidaSp);
+                        }
+                      }}
+                      onDismiss={handleDismissSpecies}
+                    />
+                  );
+                })}
               </div>
             ) : (
               <div className="py-5 text-center text-xs text-[#1b362d]/60">
                 {listening
                   ? elapsedSec < 3
                     ? 'Escuchando primeros 3 segundos...'
-                    : 'Esperando canto de aves...'
+                    : 'Esperando canto de aves de Chile...'
                   : fileAnalyzing
                     ? `Analizando ${fileAnalyzing.filename}...`
-                    : 'Toca el micrófono para identificar aves y marcar sus momentos de canto.'}
+                    : 'Toca el micrófono para identificar aves de Chile y marcar sus momentos de canto.'}
               </div>
             )}
           </div>
@@ -2246,12 +2377,12 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
               {canSaveOrDownload && (
                 <button
                   type="button"
-                  onClick={handleDownloadWav}
-                  title="Descargar WAV"
+                  onClick={handleDownloadAudio}
+                  title="Descargar audio MP3"
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#e2dac8] bg-[#fffdf9] px-3 py-2 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642] whitespace-nowrap"
                 >
                   <Download className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
-                  <span>WAV</span>
+                  <span>MP3</span>
                 </button>
               )}
 
@@ -2380,13 +2511,29 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         BirdNET V2.4 (Cornell Lab of Ornithology &amp; TU Chemnitz · CC BY-NC-SA 4.0)
       </p>
 
-      {/* Merlin-Style Species Profile Modal (Wildlife Photo + Field ID Traits + Audio Moments) */}
+      {/* Species Profile Modal (Wildlife Photo + Field ID Traits + Audio Moments + 3-Min ANIDA Card) */}
       {activeMerlinEntry && (
         <MerlinSpeciesModal
           entry={activeMerlinEntry}
           playingMomentId={activePlayingMomentId}
           savingForShare={savingOnline}
           shareFeedback={shareFeedback}
+          isAnidaUnlocked={
+            activeMerlinEntry.anidaSpecies
+              ? unlockedIds.has(activeMerlinEntry.anidaSpecies.id)
+              : false
+          }
+          isTempPreviewExhausted={
+            activeMerlinEntry.anidaSpecies
+              ? Boolean(exhaustedTempPreviewIds?.has(activeMerlinEntry.anidaSpecies.id))
+              : false
+          }
+          tempRemainingSec={
+            activeMerlinEntry.anidaSpecies &&
+            activeTempPreviewSpeciesId === activeMerlinEntry.anidaSpecies.id
+              ? activeTempPreviewRemainingSec ?? null
+              : null
+          }
           onClose={() => setMerlinModalKey(null)}
           onPlayMoment={handlePlayMomentAt}
           onShareSpeciesMoments={(entry, moment) =>
@@ -2396,6 +2543,14 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
             setMerlinModalKey(null);
             const found = sessionSpecies.find((s) => s.key === entry.key);
             if (found) setPostcardSpecies(found);
+          }}
+          onOpenAnidaCard={(anidaSp) => {
+            setMerlinModalKey(null);
+            if (unlockedIds.has(anidaSp.id)) {
+              onZoomSpecies(anidaSp);
+            } else {
+              onOpenTempAnidaPreview?.(anidaSp);
+            }
           }}
         />
       )}

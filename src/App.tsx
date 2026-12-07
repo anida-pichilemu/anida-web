@@ -199,6 +199,16 @@ export default function App() {
   const [sharedSightingId, setSharedSightingId] = useState<string>('');
   const [sharedTerritorioSessionId, setSharedTerritorioSessionId] = useState<string>('');
 
+  // Temporary 3-minute preview for ANIDA cards discovered by bioacoustics
+  const [tempPreview, setTempPreview] = useState<{
+    species: SpeciesCardData;
+    remainingSec: number;
+  } | null>(null);
+  const [exhaustedTempPreviewIds, setExhaustedTempPreviewIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const tempRemainingMapRef = useRef<Map<string, number>>(new Map());
+
   // Hidden Admin Modal (only via #admin, ?admin=1, Ctrl+Shift+A, or 3x tap on footer colophon)
   const [adminOpen, setAdminOpen] = useState<boolean>(false);
   const [userSightings, setUserSightings] = useState<UserSighting[]>(() => loadSavedSightings());
@@ -407,6 +417,58 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [tokenRemainingSec, handleReturnHomeFromSpotlight]);
+
+  // 3-minute (180s) temporary bioacoustic preview timer per ANIDA card
+  const handleExpireTempPreview = useCallback(
+    (expiredSpecies: SpeciesCardData) => {
+      birdCallPlayer.stop();
+      setPlayingId(null);
+      setPlaybackProgress(0);
+      setPlaybackDuration(undefined);
+      setZoomSpecies(null);
+      setTempPreview(null);
+      tempRemainingMapRef.current.delete(expiredSpecies.id);
+      setExhaustedTempPreviewIds((prev) => {
+        const next = new Set(prev);
+        next.add(expiredSpecies.id);
+        return next;
+      });
+      setSharedSessionId('');
+      setSharedSpeciesKey('');
+      setSharedSeekSec(null);
+      setActiveTab('album');
+      setActiveFilter('Todas');
+      setSearchQuery('');
+      setHighlightedId(null);
+      if (typeof window !== 'undefined') {
+        window.__ANIDA_BOOT_SEARCH__ = undefined;
+        // Replace browser history entry cleanly so the temporary card cannot be reopened via Back
+        window.history.replaceState(null, '', '/');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      showToast(
+        `Finalizaron los 3 minutos de vista previa de ${expiredSpecies.commonName}. Escanea tu pieza NFC para desbloquearla permanentemente.`
+      );
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (!tempPreview || !zoomSpecies || zoomSpecies.id !== tempPreview.species.id) return;
+    if (tempPreview.remainingSec <= 0) {
+      handleExpireTempPreview(tempPreview.species);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setTempPreview((curr) => {
+        if (!curr) return null;
+        const nextSec = curr.remainingSec - 1;
+        tempRemainingMapRef.current.set(curr.species.id, nextSec);
+        return { ...curr, remainingSec: nextSec };
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [tempPreview, zoomSpecies, handleExpireTempPreview]);
 
   useEffect(() => {
     const checkHiddenAndUnlockParams = async () => {
@@ -704,9 +766,35 @@ export default function App() {
         handleRequestUnlock(species);
         return;
       }
+      setTempPreview(null);
       setZoomSpecies(species);
     },
     [unlockedIds, handleRequestUnlock]
+  );
+
+  const handleOpenTempAnidaPreview = useCallback(
+    (species: SpeciesCardData) => {
+      if (unlockedIds.has(species.id)) {
+        setTempPreview(null);
+        setZoomSpecies(species);
+        return;
+      }
+      if (exhaustedTempPreviewIds.has(species.id)) {
+        showToast(
+          `Ya agotaste los 3 minutos de vista previa de ${species.commonName}. Escanea su pieza NFC para desbloquearla.`
+        );
+        return;
+      }
+      const existingRemaining = tempRemainingMapRef.current.get(species.id) ?? 180;
+      if (existingRemaining <= 0) {
+        handleExpireTempPreview(species);
+        return;
+      }
+      tempRemainingMapRef.current.set(species.id, existingRemaining);
+      setTempPreview({ species, remainingSec: existingRemaining });
+      setZoomSpecies(species);
+    },
+    [unlockedIds, exhaustedTempPreviewIds, showToast, handleExpireTempPreview]
   );
 
   const handleTabChange = (nextTab: ActiveTab) => {
@@ -1196,6 +1284,10 @@ export default function App() {
             unlockedIds={unlockedIds}
             onRequestUnlock={handleRequestUnlock}
             onZoomSpecies={handleZoomSpecies}
+            onOpenTempAnidaPreview={handleOpenTempAnidaPreview}
+            activeTempPreviewSpeciesId={tempPreview?.species.id ?? null}
+            activeTempPreviewRemainingSec={tempPreview?.remainingSec ?? null}
+            exhaustedTempPreviewIds={exhaustedTempPreviewIds}
             initialSessionId={sharedSessionId || undefined}
             initialSpeciesKey={sharedSpeciesKey || undefined}
             initialSeekSec={sharedSeekSec}
@@ -1302,9 +1394,23 @@ export default function App() {
       {/* Modals & Offline Indicator */}
       <ZoomModal
         species={activeZoomSpecies}
-        unlockedSpecies={unlockedSpeciesList}
-        onSelectSpecies={setZoomSpecies}
-        onClose={() => setZoomSpecies(null)}
+        unlockedSpecies={
+          tempPreview && activeZoomSpecies?.id === tempPreview.species.id ? [] : unlockedSpeciesList
+        }
+        onSelectSpecies={
+          tempPreview && activeZoomSpecies?.id === tempPreview.species.id
+            ? undefined
+            : setZoomSpecies
+        }
+        tempRemainingSec={
+          tempPreview && activeZoomSpecies?.id === tempPreview.species.id
+            ? tempPreview.remainingSec
+            : null
+        }
+        onClose={() => {
+          setZoomSpecies(null);
+          setTempPreview(null);
+        }}
       />
       <UnlockModal
         open={unlockOpen}

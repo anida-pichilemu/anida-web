@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/wasm';
+import { CHILEAN_BIRD_SCIENTIFIC_SET } from '../data/chileanBirds';
 
 export const BIRDNET_MODEL_URLS = {
   audioModel: '/api/birdnet-asset?file=audio',
@@ -359,6 +360,7 @@ async function computeLocationMask(lat: number, lon: number, week: number): Prom
   for (let i = 0; i < parsedLabels.length && i < copy.length; i++) {
     const lbl = parsedLabels[i];
     if (lbl.isNonBirdNoise) continue;
+    if (!CHILEAN_BIRD_SCIENTIFIC_SET.has(lbl.scientificName.toLowerCase())) continue;
     if (copy[i] >= 0.03) {
       expectedList.push({
         classIndex: i,
@@ -450,18 +452,24 @@ self.onmessage = async (event: MessageEvent<WorkerIncomingMessage>) => {
           continue;
         }
 
+        const sciLower = lbl.scientificName.toLowerCase();
+        const isChileanBird = CHILEAN_BIRD_SCIENTIFIC_SET.has(sciLower);
+        if (msg.useLocationFilter && !isChileanBird) {
+          // Strict Chile-only gate: reject Eurasian, Australian, North American exotics & non-avian fauna
+          continue;
+        }
+
         let occProb: number | null = null;
         let finalScore = rawScore;
 
         if (msg.useLocationFilter && cachedOccurrenceMask && i < cachedOccurrenceMask.length) {
           occProb = cachedOccurrenceMask[i];
           if (occProb < locThresh) {
-            // Suppress out-of-range non-local bird unless neural score is extraordinary (>0.92)
-            if (rawScore < 0.92) continue;
-            finalScore = rawScore * 0.65;
+            // Keep Chilean resident/migratory birds with modest territorial attenuation rather than dropping them
+            finalScore = rawScore * 0.85;
           } else {
             // Smooth BirdNET territorial weighting favoring regional Chilean occurrence
-            finalScore = rawScore * (0.82 + 0.18 * Math.min(1, occProb / 0.22));
+            finalScore = rawScore * (0.86 + 0.14 * Math.min(1, occProb / 0.22));
           }
         }
 
