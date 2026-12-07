@@ -2888,6 +2888,53 @@ async function startServer() {
     return res.json({ ok: true, id });
   });
 
+  app.get('/api/birdnet-asset', async (req, res) => {
+    const sources: Record<string, { url: string; contentType: string }> = {
+      labels: {
+        url: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/labels.txt',
+        contentType: 'text/plain; charset=utf-8',
+      },
+      meta: {
+        url: 'https://huggingface.co/justinchuby/BirdNET-onnx/resolve/main/birdnet_data_model.onnx',
+        contentType: 'application/octet-stream',
+      },
+      audio: {
+        url: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/BirdNET_v2.4_int8_arm_foldconv.onnx',
+        contentType: 'application/octet-stream',
+      },
+    };
+    const fileKey = String(req.query.file || '').trim().toLowerCase();
+    const entry = sources[fileKey];
+    if (!entry) {
+      return res.status(400).json({ ok: false, message: 'Archivo BirdNET inválido.' });
+    }
+    try {
+      const upstream = await fetch(entry.url, {
+        redirect: 'follow',
+        headers: { 'User-Agent': 'AnidaBioacoustics/2.0' },
+      });
+      if (!upstream.ok || !upstream.body) {
+        return res.status(502).json({ ok: false, message: `HTTP ${upstream.status}` });
+      }
+      res.setHeader('Content-Type', entry.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=2592000');
+      const len = upstream.headers.get('content-length');
+      if (len) res.setHeader('Content-Length', len);
+      const reader = upstream.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) res.write(Buffer.from(value));
+      }
+      return res.end();
+    } catch (err) {
+      return res.status(502).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Error descargando BirdNET.',
+      });
+    }
+  });
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV === 'production') {

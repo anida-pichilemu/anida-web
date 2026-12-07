@@ -1,11 +1,14 @@
 import * as ort from 'onnxruntime-web/wasm';
 
 export const BIRDNET_MODEL_URLS = {
-  audioModel:
+  audioModel: '/api/birdnet-asset?file=audio',
+  audioModelFallback:
     'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/BirdNET_v2.4_int8_arm_foldconv.onnx',
-  metaModel:
+  metaModel: '/api/birdnet-asset?file=meta',
+  metaModelFallback:
     'https://huggingface.co/justinchuby/BirdNET-onnx/resolve/main/birdnet_data_model.onnx',
-  labels: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/labels.txt',
+  labels: '/api/birdnet-asset?file=labels',
+  labelsFallback: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/labels.txt',
   ortMjs: '/ort/ort-wasm-simd-threaded.mjs',
   ortWasm: '/ort/ort-wasm-simd-threaded.wasm',
 } as const;
@@ -89,23 +92,28 @@ async function fetchCachedBytes(
   stageLabel: string,
   progressStart: number,
   progressSpan: number,
-  mimeType: string
+  mimeType: string,
+  fallbackUrl?: string
 ): Promise<Uint8Array> {
   const hasCacheApi = typeof caches !== 'undefined';
+  const candidateUrls = fallbackUrl ? [url, fallbackUrl] : [url];
+
   if (hasCacheApi) {
     try {
       const cache = await caches.open(CACHE_NAME);
-      const hit = await cache.match(url);
-      if (hit) {
-        const buf = await hit.arrayBuffer();
-        if (buf.byteLength > 0) {
-          postMsg({
-            type: 'progress',
-            pct: Math.round(progressStart + progressSpan),
-            stage: `${stageLabel} (desde caché offline)`,
-            fromCache: true,
-          });
-          return new Uint8Array(buf);
+      for (const candidate of candidateUrls) {
+        const hit = await cache.match(candidate);
+        if (hit) {
+          const buf = await hit.arrayBuffer();
+          if (buf.byteLength > 0) {
+            postMsg({
+              type: 'progress',
+              pct: Math.round(progressStart + progressSpan),
+              stage: `${stageLabel} (desde caché offline)`,
+              fromCache: true,
+            });
+            return new Uint8Array(buf);
+          }
         }
       }
     } catch {
@@ -120,9 +128,24 @@ async function fetchCachedBytes(
     fromCache: false,
   });
 
-  const response = await fetch(url, { mode: 'cors' });
-  if (!response.ok) {
-    throw new Error(`No se pudo descargar ${stageLabel} (HTTP ${response.status})`);
+  let response: Response | null = null;
+  let lastFetchError = '';
+  for (const candidate of candidateUrls) {
+    try {
+      const isCrossOrigin = /^https?:\/\//i.test(candidate);
+      const res = await fetch(candidate, isCrossOrigin ? { mode: 'cors' } : undefined);
+      if (res.ok) {
+        response = res;
+        break;
+      }
+      lastFetchError = `HTTP ${res.status}`;
+    } catch (err) {
+      lastFetchError = err instanceof Error ? err.message : 'Error de red';
+    }
+  }
+
+  if (!response) {
+    throw new Error(`No se pudo descargar ${stageLabel} (${lastFetchError || 'red no disponible'})`);
   }
 
   const contentLengthHeader = response.headers.get('content-length');
@@ -199,12 +222,15 @@ async function checkOfflineCache(): Promise<boolean> {
   if (typeof caches === 'undefined') return false;
   try {
     const cache = await caches.open(CACHE_NAME);
-    const [hasAudio, hasMeta, hasLabels] = await Promise.all([
+    const [hasAudio, hasAudioFb, hasMeta, hasMetaFb, hasLabels, hasLabelsFb] = await Promise.all([
       cache.match(BIRDNET_MODEL_URLS.audioModel),
+      cache.match(BIRDNET_MODEL_URLS.audioModelFallback),
       cache.match(BIRDNET_MODEL_URLS.metaModel),
+      cache.match(BIRDNET_MODEL_URLS.metaModelFallback),
       cache.match(BIRDNET_MODEL_URLS.labels),
+      cache.match(BIRDNET_MODEL_URLS.labelsFallback),
     ]);
-    return Boolean(hasAudio && hasMeta && hasLabels);
+    return Boolean((hasAudio || hasAudioFb) && (hasMeta || hasMetaFb) && (hasLabels || hasLabelsFb));
   } catch {
     return false;
   }
@@ -236,7 +262,8 @@ async function ensureInitialized(): Promise<void> {
         'Cargando taxonomía global (6.522 especies)',
         12,
         6,
-        'text/plain; charset=utf-8'
+        'text/plain; charset=utf-8',
+        BIRDNET_MODEL_URLS.labelsFallback
       );
       const labelsText = new TextDecoder('utf-8').decode(labelsBytes);
       parsedLabels = labelsText
@@ -261,7 +288,8 @@ async function ensureInitialized(): Promise<void> {
         'Descargando filtro geográfico MData V2.4',
         18,
         24,
-        'application/octet-stream'
+        'application/octet-stream',
+        BIRDNET_MODEL_URLS.metaModelFallback
       );
 
       const audioBytes = await fetchCachedBytes(
@@ -270,7 +298,8 @@ async function ensureInitialized(): Promise<void> {
         'Descargando red neuronal BirdNET V2.4 (6K)',
         42,
         48,
-        'application/octet-stream'
+        'application/octet-stream',
+        BIRDNET_MODEL_URLS.audioModelFallback
       );
 
       postMsg({

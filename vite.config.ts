@@ -46,9 +46,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          navigateFallbackDenylist: [/^\/api/, /^\/docs/],
+          navigateFallbackDenylist: [/^\/api/, /^\/docs/, /^\/ort/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,json,woff,woff2}'],
-          globIgnores: ['**/ort/**'],
+          globIgnores: ['**/ort/**', '**/assets/aistudio/**'],
           runtimeCaching: [
             {
               urlPattern: /\/ort\/.*/i,
@@ -57,21 +57,6 @@ export default defineConfig(() => {
                 cacheName: 'anida-ort-wasm-cache',
                 expiration: {
                   maxEntries: 12,
-                  maxAgeSeconds: 60 * 60 * 24 * 90,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern:
-                /^https:\/\/(huggingface\.co|cdn-lfs[^.]*\.hf\.co)\/(tphakala\/BirdNET-v2\.4|justinchuby\/BirdNET-onnx|repos)\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'anida-birdnet-v24-cache',
-                expiration: {
-                  maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
