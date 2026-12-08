@@ -469,34 +469,30 @@
         <div class="section-num">SECCIÓN 01</div>
         <h2 class="section-title">Arquitectura del Servidor y Almacenamiento</h2>
         <p>
-          El Back End está unificado en un único punto de entrada (<code>server.ts</code>) con
-          <strong>Express</strong> escuchando en el puerto <code>3000</code> (límite JSON de
-          <code>25 MB</code> para soportar fotografías y audios WAV grabados en terreno).
+          El Back End opera con arquitectura dual: servidor Node.js/Express (<code>server.ts</code>) para desarrollo y producción estándar, y arquitectura serverless edge para <strong>Cloudflare Pages / Workers</strong> (<code>functions/worker.ts</code> y <code>wrangler.toml</code> con base de datos relacional D1 y bucket R2).
         </p>
 
         <div class="grid-2">
           <div class="info-box">
             <h4>Modos de Ejecución</h4>
             <ul>
-              <li><strong>Desarrollo (<code>npm run dev</code>):</strong> Monta <code>vite.middlewares</code> directamente en Express con HMR desactivado para estabilidad.</li>
-              <li><strong>Producción (<code>npm run build</code> + <code>npm start</code>):</strong> Sirve los archivos compilados desde <code>/dist</code> y atiende toda la API REST en la misma dirección, sin problemas de CORS.</li>
+              <li><strong>Desarrollo Local (<code>npm run dev</code>):</strong> Monta <code>vite.middlewares</code> en Express con HMR desactivado para máxima estabilidad.</li>
+              <li><strong>Producción Express (<code>npm run build</code> + <code>npm start</code>):</strong> Sirve los archivos compilados desde <code>/dist</code> y atiende la API REST en el puerto 3000.</li>
+              <li><strong>Cloudflare Workers (Edge):</strong> Ejecuta endpoints serverless en <code>functions/</code> enlazando D1 (<code>DB</code>) y R2 (<code>MEDIA_BUCKET</code>) a nivel global con latencia mínima.</li>
             </ul>
           </div>
           <div class="info-box">
-            <h4>Persistencia Atómica en Disco</h4>
+            <h4>Persistencia Atómica y Audio MP3</h4>
             <ul>
-              <li><strong><code>.anida-store.json</code>:</strong> Guarda de forma atómica (archivo temporal + renombre) todas las piezas/tokens, lotes, coleccionistas, métricas de escaneos, overrides de especies, contacto del taller, sesiones bioacústicas y avistamientos en terreno.</li>
-              <li><strong><code>.anida-sessions/&lt;ID&gt;.wav</code>:</strong> Carpeta donde se escriben físicamente los archivos WAV reales de las escuchas guardadas en línea.</li>
+              <li><strong><code>.anida-store.json</code>:</strong> Guarda de forma atómica todas las piezas/tokens, lotes, coleccionistas, métricas de escaneos, overrides de especies, contacto del taller, sesiones bioacústicas y avistamientos en terreno.</li>
+              <li><strong><code>.anida-sessions/&lt;ID&gt;.mp3</code>:</strong> Almacenamiento físico de grabaciones bioacústicas comprimidas a 32 kHz / 96 kbps (hasta 8x más ligeras que WAV).</li>
+              <li><strong>Exportación en vivo:</strong> Endpoint <code>GET /api?action=download-project</code> que genera dinámicamente el archivo ZIP limpio (8.6 MB) listo para sincronizar con GitHub y desplegar en Cloudflare.</li>
             </ul>
           </div>
         </div>
 
         <div class="callout callout-warn">
-          <strong>Importante sobre multimedia subida manualmente:</strong> Las láminas <code>.svg</code> o
-          audios <code>.mp3</code> cargados en vivo vía <code>admin-upload-media</code> se guardan en el mapa en
-          memoria <code>UPLOADED_MEDIA</code> mientras el proceso esté encendido. Para archivos permanentes tras
-          reinicios del servidor, lo recomendable es alojarlos en el bucket externo (R2) o en <code>/public</code> y
-          referenciar su URL.
+          <strong>Plan Estratégico de Rutas y Realidad Aumentada:</strong> Para desacoplar la carga de GPU y memoria de los modelos 3D del motor de audio IA, la hoja de ruta de desarrollo de <em>Pasaportes de Comercios y Vuelos AR</em> está documentada en <code>docs/ESTRATEGIA_PASAPORTE_Y_RUTAS_AR.md</code>.
         </div>
       </section>
 
@@ -561,10 +557,11 @@
         <h3 class="sub-title"><span class="step-pill">PESTAÑA 1</span> Validar Piezas</h3>
         <ul>
           <li>Muestra el inventario completo agrupado por especie y filtrable por <strong>Estado</strong> (<em>Disponible</em>, <em>Pendiente</em>, <em>Validado</em>), <strong>Categoría de lote</strong> o búsqueda por token / álbum.</li>
+          <li><strong>Vista Cómoda / Compacta y Despliegue Ampliado (<code>Agrandar</code>):</strong> Conmuta entre grilla amplia (1–2 columnas) y compacta (4 columnas) con listas de tokens extendidas (<code>max-h-72</code>) y botones táctiles confortables (<code>min-h-[38px]</code>). Cada tarjeta incluye el botón <strong>Agrandar</strong> (<code>Maximize2</code>), que abre un modal de ancho completo (<code>expandedSpeciesId</code>, botones de <code>42px</code>) pensado para operar cómodamente desde PC y teléfono celular.</li>
           <li><strong>Generación rápida (1 clic):</strong> Permite emitir al instante un nuevo token para una especie eligiendo el lote de destino.</li>
           <li><strong>Grabación NFC directa (Android Chrome):</strong> El botón NFC escribe la URL <code>https://tu-dominio/?token=CODIGO</code> directamente en etiquetas físicas <strong>NTAG215</strong> mediante <em>Web NFC API</em>.</li>
           <li><strong>Tarjeta QR compuesta:</strong> Genera y descarga una tarjeta PNG lista para imprimir con borde dorado, nombre de especie, token y PIN alfanumérico (<code>ANIDA-QR-&lt;CODIGO&gt;.png</code>).</li>
-          <li><strong>Acciones de control:</strong> Validar manualmente asignando un álbum, <strong>Liberar</strong> (devolver una pieza validada a estado <em>Disponible</em>) o <strong>Eliminar</strong>.</li>
+          <li><strong>Acciones de control y asignación:</strong> Validar manualmente asignando un álbum, <strong>Asignar Coleccionista / Editar Dueño</strong> sobre fichas ya validadas, <strong>Liberar</strong> (devolver una pieza validada a estado <em>Disponible</em>) o <strong>Eliminar</strong>.</li>
         </ul>
 
         <h3 class="sub-title"><span class="step-pill">PESTAÑA 2</span> Agregar / Editar Especie (Compositor SVG y Ficha)</h3>
@@ -591,8 +588,8 @@
         <h3 class="sub-title"><span class="step-pill">PESTAÑA 4</span> Métricas, Trazabilidad y Sincronización</h3>
         <ul>
           <li><strong>KPIs de inventario y conversión:</strong> Total de especies, piezas emitidas vs. validadas, porcentaje de conversión, escaneos acumulados, promedio de láminas por álbum y alertas de especies con stock <em>Disponible</em> en cero.</li>
-          <li><strong>Monitor de retorno comercial:</strong> Mide cuántos coleccionistas que iniciaron con una pieza <em>Familiar</em>, <em>Promocional</em>, <em>Asociada</em> o de <em>Operador</em> volvieron luego a validar piezas de lote <em>Comercial</em>.</li>
-          <li><strong>Directorio de coleccionistas:</strong> Búsqueda por código <code>ANIDA-XXXX</code>, nombre, correo, WhatsApp o especies desbloqueadas.</li>
+          <li><strong>Monitor de piezas no comerciales y asignación directa:</strong> Mide cuántos coleccionistas que iniciaron con una pieza no comercial volvieron luego a validar piezas de lote <em>Comercial</em>, e incorpora botón directo <strong>Asignar Coleccionista</strong> sobre fichas validadas sin titular completo.</li>
+          <li><strong>Directorio de coleccionistas activos mejorado:</strong> Búsqueda por código <code>ANIDA-XXXX</code>, nombre, correo, WhatsApp o especies; incluye enlace directo en 1 clic a WhatsApp (<code>wa.me/...</code>), etiqueta resumida <em>Pase Completo (34 especies)</em> con botón <em>Ver/Ocultar</em> y botón <strong>Editar</strong> (<code>admin-update-collector</code>) para rectificar nombre, correo o teléfono sin alterar ni perder piezas existentes.</li>
           <li><strong>Exportación CSV y sincronización:</strong> Descarga reportes en CSV de especies, códigos y coleccionistas, y consolida los avistamientos de campo mediante <code>admin-sync</code>.</li>
         </ul>
 
@@ -615,6 +612,7 @@
         <ul>
           <li><strong>Separación Token vs. PIN:</strong> La URL grabada en un chip <strong>NTAG215 (NFC)</strong> o en un <strong>QR</strong> solo contiene <code>/?token=CODIGO</code>. El <strong>PIN alfanumérico</strong> (4 a 8 caracteres) nunca viaja en el enlace público ni es devuelto por <code>inspect-token</code>; permanece impreso dentro de la pieza entregada al cliente.</li>
           <li><strong>Inspección sin consumo (<code>GET inspect-token</code> + <code>POST track-scan</code>):</strong> Cuando un curioso acerca su teléfono al chip NFC o escanea el QR, el servidor suma <code>+1</code> en <code>scans</code> y responde solo el estado y la especie, mientras el navegador borra la URL del historial en milisegundos y abre la ventana temporal de 3 minutos. La pieza sigue <code>Disponible</code> sin gastarse.</li>
+          <li><strong>Auto-registro de álbum en <code>unlock</code> (Sin piezas huérfanas):</strong> Al validar un token con su PIN mediante <code>POST /api?action=unlock</code>, si el usuario omite sus datos personales o no posee código previo, el backend genera automáticamente un código <code>ANIDA-XXXX</code> y crea o actualiza la fila en <code>collectors</code> para garantizar trazabilidad total en el directorio.</li>
           <li><strong>Bloqueo de propiedad única (<code>409 Conflict</code> en <code>POST unlock</code>):</strong> Para piezas individuales (<code>plates.length === 1</code>), una vez que el comprador valida con su PIN y recibe su código de álbum (<code>ANIDA-XXXX</code>), el servidor rechaza con error <code>409</code> cualquier intento de reclamarla desde otro álbum distinto.</li>
         </ul>
 
@@ -656,12 +654,13 @@
             <tr><td><code>GET /api?action=inspect-token&amp;token=CODE</code></td><td>Verifica si una pieza existe, su estado y si ya pertenece a un álbum (sin exponer el PIN).</td></tr>
             <tr><td><code>GET /api?action=download-plate&amp;id=ANIDA-06</code></td><td>Descarga la lámina vectorial SVG limpia (validando origen R2 o local).</td></tr>
             <tr><td><code>GET /api?action=download-manual&amp;doc=frontend|backend</code></td><td>Descarga directa del manual Front End o Back End como archivo adjunto HTML.</td></tr>
+            <tr><td><code>GET /api?action=download-project</code></td><td>Genera y descarga en vivo el archivo ZIP limpio del código fuente completo (8.6 MB).</td></tr>
             <tr><td><code>POST /api?action=track-scan</code></td><td>Registra lectura QR/NFC por token o visita a especie.</td></tr>
             <tr><td><code>POST /api?action=unlock</code></td><td>Valida <code>token + pin</code>, desbloquea láminas y crea/actualiza código <code>ANIDA-XXXX</code>.</td></tr>
             <tr><td><code>POST /api?action=recover-album</code></td><td>Restaura todas las láminas asociadas a un código de álbum existente.</td></tr>
             <tr><td><code>GET / POST /api/sightings</code></td><td>Lista y publica hallazgos georreferenciados (con foto opcional y/o sesión de audio).</td></tr>
-            <tr><td><code>GET / POST / DELETE /api/sound-sessions</code></td><td>Biblioteca pública de escuchas bioacústicas grabadas (WAV + marcadores).</td></tr>
-            <tr><td><code>GET /api/sound-sessions/:id/audio</code></td><td>Entrega el archivo <code>.wav</code> de una escucha con caché inmutable.</td></tr>
+            <tr><td><code>GET / POST / DELETE /api/sound-sessions</code></td><td>Biblioteca de escuchas bioacústicas grabadas (audio MP3 comprimido a 96 kbps / WAV + marcadores).</td></tr>
+            <tr><td><code>GET /api/sound-sessions/:id/audio</code></td><td>Entrega el audio <code>.mp3</code> (o <code>.wav</code> de respaldo) de una escucha con caché inmutable.</td></tr>
             <tr><td><code>POST /api/identify-photo</code></td><td>Identifica fauna silvestre desde una foto usando <code>gemini-4-hydrogen</code> y el catálogo ANIDA.</td></tr>
           </tbody>
         </table>
@@ -679,6 +678,8 @@
             <tr><td><code>GET admin-summary</code> / <code>admin-catalog</code> / <code>admin-metrics</code> / <code>admin-sightings</code></td><td>Cargan inventario completo de tokens, lotes, catálogo editable, KPIs y avistamientos.</td></tr>
             <tr><td><code>POST admin-create-batch</code> / <code>admin-create-code</code></td><td>Emiten de 1 a 50 tokens nuevos con PIN y lote asignado.</td></tr>
             <tr><td><code>POST admin-piece-action</code> / <code>admin-revoke-code</code></td><td>Validan manualmente, liberan a disponible o eliminan tokens.</td></tr>
+            <tr><td><code>POST admin-update-collector</code></td><td>Rectifica nombre, correo o teléfono WhatsApp de un coleccionista existente sin afectar sus piezas.</td></tr>
+            <tr><td><code>POST admin-assign-collector</code></td><td>Asigna o reasigna retroactivamente un token validado (ej. sin titular completo) a un álbum y coleccionista.</td></tr>
             <tr><td><code>POST admin-save-species</code> / <code>admin-save-layout</code> / <code>admin-delete-species</code></td><td>Crean, editan, ajustan composición SVG o eliminan especies del catálogo.</td></tr>
             <tr><td><code>POST admin-upload-media</code></td><td>Carga archivos SVG/MP3 temporales en memoria del servidor.</td></tr>
             <tr><td><code>POST admin-save-lot</code> / <code>admin-delete-lot</code></td><td>Crean o eliminan definiciones de lotes personalizados.</td></tr>

@@ -637,19 +637,19 @@
             <code>history.replaceState</code>.
           </li>
           <li>
-            <strong>Vista temporal <em>Spotlight</em> y protección de lámina (<code>TokenPieceSpotlight.tsx</code>):</strong>
+            <strong>Vista temporal humanizada <em>Spotlight</em> y protección de lámina (<code>TokenPieceSpotlight.tsx</code>):</strong>
             <ul>
+              <li>Recibe al visitante con una bienvenida cercana (<em>"¡Hola, explorador/a! Tienes una ficha auténtica de ANIDA en tus manos..."</em>) y un selector dual claro: <strong>Tengo mi PIN físico</strong> vs. <strong>Explorador Invitado</strong> (formulario breve de Nombre + WhatsApp/Correo guardado en <code>anida_guest_leads</code> para enviar la guía de aves en PDF).</li>
               <li>Si el visitante <strong>no es el dueño</strong> (su <code>anida2_album_code_v1</code> local no coincide con <code>ownerAlbumCode</code>), la lámina vectorial se muestra <strong>bloqueada con candado/veladura</strong> salvo que ingrese el PIN alfanumérico de la pieza.</li>
-              <li>Solo puede escuchar una muestra del canto y ver el aviso de activación o <em>"Esta pieza ya tiene un coleccionista"</em>.</li>
               <li>Si la pieza ya fue validada previamente por su dueño en otro teléfono, únicamente permite recuperarla pulsando <em>"Soy el dueño · Recuperar"</em> e ingresando el código secreto de álbum <code>ANIDA-XXXX</code>.</li>
             </ul>
           </li>
           <li>
-            <strong>Temporizador regresivo de 3 minutos (<code>180 segundos</code>):</strong>
+            <strong>Temporizador regresivo de 3 minutos (<code>180 segundos</code>) y cierre amable:</strong>
             <ul>
               <li>Para cualquier escaneo NFC/QR o enlace <code>?especie=</code> no perteneciente al álbum del dispositivo, se activa un reloj visible de <code>03:00</code> (<code>tokenRemainingSec</code>).</li>
-              <li>Cuando el reloj llega a <code>00:00</code> —o si la persona presiona <em>"Solo estoy mirando · Volver a la página principal"</em>—, se ejecuta <code>handleReturnHomeFromSpotlight(true)</code>: cierra la ficha, cierra cualquier modal abierto (<code>UnlockModal</code>, <code>ZoomModal</code>), borra <code>urlToken</code>/<code>urlPin</code>, fuerza la URL a <code>/</code>, vuelve arriba y muestra el aviso de sesión temporal finalizada.</li>
-              <li><strong>Resultado completo:</strong> El curioso no puede recargar para volver a ver la ficha, no encuentra el enlace en la barra ni en el historial, y tras 3 minutos es devuelto automáticamente a la portada general de ANIDA.</li>
+              <li>Cuando el reloj llega a <code>00:00</code>, se detiene suavemente en cero mostrando una pantalla de transición amable con acceso directo a la portada, ingreso tardío de PIN o solicitud de piezas al Taller ANIDA por WhatsApp (en lugar de expulsar bruscamente al visitante). Si el usuario decide volver manualmente antes, <code>handleReturnHomeFromSpotlight(true)</code> limpia la sesión temporal y vuelve a <code>/</code>.</li>
+              <li><strong>Resultado completo:</strong> El curioso no encuentra el enlace en la barra ni en el historial y la ficha protegida permanece bloqueada tras los 3 minutos.</li>
             </ul>
           </li>
         </ol>
@@ -672,8 +672,10 @@
           del archivo de <strong>34 especies del secano costero</strong> desde <code>/api?action=album</code>.
         </p>
 
-        <h3 class="sub-title">Funciones y Flujo de Uso</h3>
+        <h3 class="sub-title">Funciones, Adquisición y Flujo de Uso</h3>
         <ul>
+          <li><strong>Bienvenida guiada (<em>Onboarding</em> de 3 pasos):</strong> Franja inicial descartable (<code>anida_onboarded</code>) que explica al nuevo visitante cómo obtener sus fichas impresas con código QR y PIN o solicitar la colección digital completa, desbloquear su álbum personal y usar el reconocedor en terreno.</li>
+          <li><strong>Guía de Adquisición y Taller ANIDA directo:</strong> Barra superior con el panel desplegable <em>«¿Cómo conseguirlas?»</em> (fichas impresas con QR y PIN, opción de pase digital de 34 especies, envíos nacionales y retiro en Taller ANIDA Pañul) conectado por 1 clic al WhatsApp oficial del taller (<code>+56984579886</code>), presente también dentro del reverso en <code>ZoomModal</code> y al pie de <code>UnlockModal</code>.</li>
           <li><strong>Buscador en tiempo real:</strong> Filtra instantáneamente por nombre común, nombre científico o localidad del corredor.</li>
           <li><strong>Filtros temáticos rápidos:</strong> <em>Todas</em>, <em>Desbloqueadas</em>, <em>Aves rapaces</em>, <em>Humedal y costa</em> y <em>Bosque y matorral</em>.</li>
           <li><strong>Doble vista (Grilla / Libro):</strong> Alterna entre cuadrícula de láminas y lectura paginada horizontal tipo cuaderno de campo.</li>
@@ -683,8 +685,8 @@
               <li><em>Reverso científico:</em> Taxonomía (orden, familia, género), estado de conservación <strong>UICN</strong> (LC, NT, VU), hábitat, dieta, comportamiento, rasgo clave, notas de campo y reproductor acústico con barra de progreso.</li>
             </ul>
           </li>
-          <li><strong>Vista ampliada (<code>ZoomModal</code>):</strong> Permite inspeccionar en gran formato la lámina vectorial y sus detalles científicos.</li>
-          <li><strong>Desbloqueo y Recuperación (<code>UnlockModal</code>):</strong> Valida el par <em>Token + PIN alfanumérico</em> de piezas compradas o regaladas y asigna o asocia un código de álbum personal (<code>ANIDA-XXXX</code>) para recuperar la colección desde cualquier dispositivo.</li>
+          <li><strong>Vista ampliada (<code>ZoomModal</code>):</strong> Permite inspeccionar en gran formato la lámina vectorial, detalles científicos y solicitar la ficha impresa o digital al Taller ANIDA por WhatsApp.</li>
+          <li><strong>Desbloqueo, Respaldo y Recuperación (<code>UnlockModal</code>):</strong> Valida el par <em>Token + PIN alfanumérico</em>, asigna automáticamente un código de álbum personal (<code>ANIDA-XXXX</code>) incluso si se omiten campos opcionales, e incluye botón de 1 clic <em>«Respaldar en WhatsApp»</em> (tanto en <code>PortadaAlbum</code> como en <code>UnlockModal</code>) para enviar el código al taller y asegurar su recuperación en otros dispositivos.</li>
         </ul>
       </section>
 
@@ -699,26 +701,27 @@
 
         <div class="grid-2">
           <div class="info-box">
-            <h4>Motor Neuronal BirdNET V2.4 (Local)</h4>
+            <h4>Motor Neuronal BirdNET V2.4 (Local y PWA)</h4>
             <ul>
-              <li>Corre 100 % en un <strong>Web Worker</strong> mediante <code>onnxruntime-web</code> (44 MB descargables y cacheables para usar sin internet en el cerro o humedal).</li>
+              <li>Corre 100 % en un <strong>Web Worker</strong> mediante <code>onnxruntime-web</code> con carga WebAssembly vía CDN oficial, inyección directa de <code>wasmBinary</code> en memoria y caché PWA offline sin depender de internet.</li>
               <li>Muestrea audio mono a <strong>48 kHz</strong> en ventanas deslizantes y aplica filtro geográfico y estacional (48 semanas del año) específico para las coordenadas del corredor.</li>
-              <li>Mapea sinónimos taxonómicos (por ejemplo <em>Pyrope pyrope</em> &rarr; Diucón, <em>Bubo virginianus</em> &rarr; Tucúquere) a las 34 láminas ANIDA y traduce nombres comunes chilenos para especies regionales adicionales.</li>
+              <li><strong>Filtro taxonómico estricto de aves chilenas:</strong> Utiliza el catálogo <code>CHILEAN_BIRD_SCIENTIFIC_SET</code> para suprimir falsos positivos de avifauna exótica euroasiática, norteamericana o australiana.</li>
+              <li>Mapea sinónimos taxonómicos (por ejemplo <em>Pyrope pyrope</em> &rarr; Diucón, <em>Bubo virginianus</em> &rarr; Tucúquere) a las 34 láminas ANIDA y traduce nombres comunes chilenos oficiales.</li>
             </ul>
           </div>
           <div class="info-box">
-            <h4>Flujos de Captura y Compartición</h4>
+            <h4>Flujos de Captura, Audio MP3 y Localización</h4>
             <ul>
-              <li><strong>Escucha en vivo:</strong> Grabación por micrófono con espectrograma en tiempo real y detección continua de especies.</li>
-              <li><strong>Subir audio:</strong> Analiza grabaciones previas en formatos <code>.wav</code>, <code>.mp3</code> o <code>.m4a</code>.</li>
+              <li><strong>Escucha en vivo y depuración:</strong> Grabación por micrófono con espectrograma en tiempo real. Incluye botón individual de descarte (<code>X</code>) y botón de depuración en lote <em>"Descartar &lt; 65%"</em> para limpiar detecciones de baja certeza.</li>
+              <li><strong>Geolocalización Dinámica Autónoma:</strong> El GPS detecta automáticamente el sector real de captura (mediante coordenadas y geocodificación reversa con OpenStreetMap, ej. <em>Santiago</em>, <em>Cáhuil</em>, <em>Punta de Lobos</em>, etc.) sin fijar por defecto un sector forzado.</li>
+              <li><strong>Codificación MP3 universal:</strong> La exportación y guardado de sesiones de audio codifica a <strong>MP3 nativo (32 kHz, 96 kbps)</strong> mediante <code>lamejs</code>, reduciendo el peso 8 veces frente a WAV y garantizando reproducción perfecta en iOS Safari, Android y PC.</li>
               <li><strong>Identificar por fotografía:</strong> Captura o sube una foto y consulta <code>POST /api/identify-photo</code> para sugerir hasta 3 especies del catálogo ANIDA con porcentaje de confianza.</li>
-              <li><strong>Guardar escucha online:</strong> Sube el audio real y los marcadores exactos por segundo (<code>POST /api/sound-sessions</code>) para compartir la escucha con su espectrograma interactivo.</li>
             </ul>
           </div>
         </div>
 
         <div class="callout">
-          <strong>Conexión directa con la lámina del ave:</strong> Al tocar cualquier ave detectada en vivo o en una grabación guardada, se abre <code>MerlinSpeciesModal</code> con su ficha naturalista, reproducción de canto, botón para desbloquear si pertenece al catálogo y acceso directo a crear su <strong>Postal de Campo</strong>.
+          <strong>Conexión directa con la lámina y el mapa en 1 clic:</strong> Cada detección en vivo incluye el botón directo <code>[ En Mapa ]</code> / <code>[ Guardado ]</code> (<code>handleSaveSpeciesToMap</code>), que guarda automáticamente el audio MP3 grabado si existe y registra el avistamiento georreferenciado en <code>/api/sightings</code>. Además, al tocar cualquier ave detectada se abre <code>MerlinSpeciesModal</code> con su ficha naturalista, reproducción de canto, desbloqueo rápido y acceso a su <strong>Postal de Campo</strong>.
         </div>
       </section>
 
@@ -815,6 +818,8 @@
             <tr><td><code>anida2_album_view_mode_v1</code></td><td>Preferencia de lectura entre vista <code>grid</code> o <code>libro</code>.</td></tr>
             <tr><td><code>anida2_svg_layout_overrides_v1</code></td><td>Ajustes de composición visual heredados del taller en sesión local.</td></tr>
             <tr><td><code>anida2_user_sightings_v1</code></td><td>Avistamientos georreferenciados registrados desde ese dispositivo.</td></tr>
+            <tr><td><code>anida_onboarded</code></td><td>Marca si el visitante ya cerró la franja inicial de 3 pasos en portada.</td></tr>
+            <tr><td><code>anida_guest_leads</code></td><td>Registro local de exploradores invitados desde <em>TokenPieceSpotlight</em> para envío de guía PDF.</td></tr>
           </tbody>
         </table>
       </section>

@@ -4,7 +4,9 @@ import {
   ChevronUp,
   KeyRound,
   Lock,
+  MessageCircle,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -250,12 +252,27 @@ export const UnlockModal: React.FC<UnlockModalProps> = ({
         </div>
 
         {savedAlbumCode && (
-          <div className="mt-3 flex items-center justify-between rounded-lg border border-[#c8a642]/50 bg-[#fff3cd]/55 px-3 py-1.5 text-[11px] text-[#1b362d]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#c8a642]/50 bg-[#fff3cd]/55 px-3 py-2 text-[11px] text-[#1b362d]">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <UserCheck className="h-3.5 w-3.5 text-[#8c5a3c]" aria-hidden="true" />
               <span>Álbum conectado:</span>
+              <strong className="font-mono tracking-wider text-[#1b362d]">{savedAlbumCode}</strong>
             </span>
-            <strong className="font-mono tracking-wider text-[#1b362d]">{savedAlbumCode}</strong>
+            <button
+              type="button"
+              onClick={() => {
+                const text = `Hola, este es mi código de coleccionista ANIDA: ${savedAlbumCode}. Guardo este mensaje para restaurar mis láminas desbloqueadas en cualquier teléfono: https://anida-web.anida-pichilemu.workers.dev`;
+                window.open(
+                  `https://wa.me/?text=${encodeURIComponent(text)}`,
+                  '_blank',
+                  'noopener,noreferrer'
+                );
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-[#1b362d]/20 bg-[#fffdf9] px-2 py-1 text-[10px] font-semibold text-[#1b362d] hover:border-[#c8a642]"
+            >
+              <Share2 className="h-3 w-3 text-[#8c5a3c]" aria-hidden="true" />
+              <span>Respaldar en WhatsApp</span>
+            </button>
           </div>
         )}
 
@@ -263,8 +280,8 @@ export const UnlockModal: React.FC<UnlockModalProps> = ({
           <>
             <p className="mt-3 text-xs leading-relaxed text-[#1b362d]/75 sm:text-sm">
               Para revelar la lámina completa, su ficha técnica y canto real, ingresa el{' '}
-              <strong>Token</strong> y el <strong>PIN alfanumérico</strong> impresos en tu pieza o
-              libreta ANIDA.
+              <strong>Token</strong> y el <strong>PIN alfanumérico</strong> impresos en tu ficha
+              oficial o pase digital ANIDA.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-3">
@@ -400,6 +417,27 @@ export const UnlockModal: React.FC<UnlockModalProps> = ({
                 </button>
               </div>
             </form>
+
+            <div className="mt-4 rounded-xl border border-[#c8a642]/50 bg-[#fbf7ee] p-3 text-[11px] text-[#1b362d]">
+              <p className="font-bold text-[#8c5a3c]">¿Aún no tienes tu ficha o PIN?</p>
+              <p className="mt-0.5 leading-relaxed text-[#1b362d]/80">
+                Encarga fichas oficiales impresas con código QR y PIN o adquiere la colección
+                digital completa directo con Taller ANIDA en Pañul.
+              </p>
+              <a
+                href={`https://wa.me/56984579886?text=${encodeURIComponent(
+                  targetSpecies
+                    ? `Hola Taller ANIDA, me gustaría consultar por la ficha física impresa o el pase digital de ${targetSpecies.commonName}.`
+                    : 'Hola Taller ANIDA, me gustaría consultar por las fichas impresas con QR/PIN y la colección digital.'
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#1b362d] px-3 py-1 font-semibold text-[#fffdf9] hover:bg-[#25473c]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#c8a642]" />
+                <span>Consultar por WhatsApp (+56 9 8457 9886)</span>
+              </a>
+            </div>
           </>
         ) : (
           <form onSubmit={handleRecoverSubmit} className="mt-3 space-y-3">

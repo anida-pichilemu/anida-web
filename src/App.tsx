@@ -402,21 +402,19 @@ export default function App() {
     [showToast]
   );
 
-  // 3-minute (180s) anti-curiosity timer for scanned NFC/QR tokens & locked deep-links
+  // 3-minute (180s) preview timer for scanned NFC/QR tokens & locked deep-links
   useEffect(() => {
     if (tokenRemainingSec === null) return;
-    if (tokenRemainingSec <= 0) {
-      handleReturnHomeFromSpotlight(true);
-      return;
-    }
+    if (tokenRemainingSec <= 0) return;
     const timer = window.setInterval(() => {
       setTokenRemainingSec((prev) => {
         if (prev === null) return null;
+        if (prev <= 1) return 0;
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [tokenRemainingSec, handleReturnHomeFromSpotlight]);
+  }, [tokenRemainingSec]);
 
   // 3-minute (180s) temporary bioacoustic preview timer per ANIDA card
   const handleExpireTempPreview = useCallback(
@@ -1040,10 +1038,13 @@ export default function App() {
               speciesList={speciesList}
               unlockedIds={unlockedIds}
               totalCatalogCount={TOTAL_ARCHIVE_SPECIES_COUNT}
+              savedAlbumCode={albumCode}
               onGoToAudio={() => handleTabChange('escuchar')}
               onScrollToCollection={() =>
                 collectionRef.current?.scrollIntoView({ behavior: 'smooth' })
               }
+              onOpenUnlockModal={() => handleRequestUnlock(null, 'unlock')}
+              onOpenRecoverModal={() => handleRequestUnlock(null, 'recover')}
             />
 
             {/* Collection Controls, Search & Quick Filters */}
@@ -1291,6 +1292,7 @@ export default function App() {
             initialSessionId={sharedSessionId || undefined}
             initialSpeciesKey={sharedSpeciesKey || undefined}
             initialSeekSec={sharedSeekSec}
+            onAddSighting={handleAddSighting}
           />
         )}
 

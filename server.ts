@@ -1627,6 +1627,39 @@ async function startServer() {
         entry.collectorName = collectorInput.name?.trim() || entry.collectorName;
         entry.collectorEmail = collectorInput.email?.trim() || entry.collectorEmail;
         entry.collectorWhatsapp = collectorInput.whatsapp?.trim() || entry.collectorWhatsapp;
+      } else {
+        // Auto-assign album code if none exists so pieces are NEVER orphaned
+        if (!assignedAlbumCode) {
+          assignedAlbumCode = entry.albumCode || generateAlbumCode();
+          entry.albumCode = assignedAlbumCode;
+          const defaultName =
+            entry.lotCategory === 'familiar'
+              ? 'Lote Familiar'
+              : entry.lotCategory === 'promocional'
+                ? 'Lote Promocional'
+                : 'Validado desde Taller';
+          const existingCol = COLLECTOR_RECORDS.get(assignedAlbumCode);
+          if (existingCol) {
+            existingCol.piecesValidated += 1;
+            unlockedSpecies.forEach((sp) => {
+              if (!existingCol.speciesNames.includes(sp.commonName)) {
+                existingCol.speciesNames.push(sp.commonName);
+              }
+            });
+          } else {
+            COLLECTOR_RECORDS.set(assignedAlbumCode, {
+              albumCode: assignedAlbumCode,
+              name: entry.collectorName || defaultName,
+              email: entry.collectorEmail || '',
+              whatsapp: entry.collectorWhatsapp || '',
+              piecesValidated: 1,
+              speciesNames: unlockedSpecies.map((sp) => sp.commonName),
+              firstOriginCategory: entry.lotCategory,
+              subsequentCommercialCount: 0,
+              createdAt: nowIso,
+            });
+          }
+        }
       }
 
       persistStore();
@@ -2210,6 +2243,117 @@ async function startServer() {
       }
 
       return res.status(400).json({ ok: false, message: 'Operación de pieza no válida.' });
+    }
+
+    if (action === 'admin-update-collector') {
+      if (!isValidAdminRequest(req)) {
+        return res.status(403).json({ ok: false, message: 'Clave maestra requerida o inválida.' });
+      }
+      const albumCode =
+        typeof req.body?.albumCode === 'string' ? req.body.albumCode.trim().toUpperCase() : '';
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+      const whatsapp = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp.trim() : '';
+
+      if (!albumCode) {
+        return res.status(400).json({ ok: false, message: 'Código de álbum ANIDA requerido.' });
+      }
+
+      let collector = COLLECTOR_RECORDS.get(albumCode);
+      if (!collector) {
+        collector = {
+          albumCode,
+          name: name || 'Coleccionista ANIDA',
+          email: email || '',
+          whatsapp: whatsapp || '',
+          piecesValidated: 1,
+          speciesNames: [],
+          firstOriginCategory: 'familiar',
+          subsequentCommercialCount: 0,
+          createdAt: new Date().toISOString(),
+        };
+        COLLECTOR_RECORDS.set(albumCode, collector);
+      } else {
+        if (name) collector.name = name;
+        collector.email = email;
+        collector.whatsapp = whatsapp;
+      }
+
+      // Also update linked field pieces
+      for (const piece of FIELD_CODES.values()) {
+        if (piece.albumCode === albumCode) {
+          if (name) piece.collectorName = name;
+          piece.collectorEmail = email;
+          piece.collectorWhatsapp = whatsapp;
+        }
+      }
+
+      persistStore();
+      return res.json({ ok: true, collector, message: 'Datos del coleccionista rectificados con éxito.' });
+    }
+
+    if (action === 'admin-assign-collector') {
+      if (!isValidAdminRequest(req)) {
+        return res.status(403).json({ ok: false, message: 'Clave maestra requerida o inválida.' });
+      }
+      const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+      const whatsapp = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp.trim() : '';
+      let targetAlbumCode =
+        typeof req.body?.albumCode === 'string' ? req.body.albumCode.trim().toUpperCase() : '';
+
+      const entry = FIELD_CODES.get(code);
+      if (!entry) {
+        return res.status(404).json({ ok: false, message: `Pieza "${code}" no encontrada.` });
+      }
+
+      if (!targetAlbumCode) {
+        targetAlbumCode = entry.albumCode || generateAlbumCode();
+      }
+
+      entry.status = 'Validado';
+      entry.albumCode = targetAlbumCode;
+      if (name) entry.collectorName = name;
+      entry.collectorEmail = email;
+      entry.collectorWhatsapp = whatsapp;
+      entry.validatedAt = entry.validatedAt || new Date().toISOString();
+
+      const catalog = getEffectiveCatalog();
+      const unlockedSpecies = catalog.filter((sp) => entry.plates.includes(sp.plateNumber));
+
+      let collector = COLLECTOR_RECORDS.get(targetAlbumCode);
+      if (collector) {
+        if (name) collector.name = name;
+        if (email) collector.email = email;
+        if (whatsapp) collector.whatsapp = whatsapp;
+        unlockedSpecies.forEach((sp) => {
+          if (!collector!.speciesNames.includes(sp.commonName)) {
+            collector!.speciesNames.push(sp.commonName);
+          }
+        });
+      } else {
+        collector = {
+          albumCode: targetAlbumCode,
+          name: name || entry.collectorName || 'Coleccionista ANIDA',
+          email: email || entry.collectorEmail || '',
+          whatsapp: whatsapp || entry.collectorWhatsapp || '',
+          piecesValidated: 1,
+          speciesNames: unlockedSpecies.map((s) => s.commonName),
+          firstOriginCategory: entry.lotCategory,
+          subsequentCommercialCount: 0,
+          createdAt: entry.validatedAt,
+        };
+        COLLECTOR_RECORDS.set(targetAlbumCode, collector);
+      }
+
+      persistStore();
+      return res.json({
+        ok: true,
+        entry,
+        collector,
+        message: `Coleccionista "${collector.name}" asignado a la pieza ${entry.code} (Álbum ${targetAlbumCode}).`,
+      });
     }
 
     if (action === 'admin-save-lot') {

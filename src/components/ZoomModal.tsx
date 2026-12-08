@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Headphones,
+  MessageCircle,
   Minus,
   Pause,
   Plus,
@@ -664,6 +665,28 @@ export const ZoomModal: React.FC<ZoomModalProps> = ({
                       </p>
                     </div>
                   )}
+
+                <div className="rounded-xl border border-[#c8a642]/60 bg-[#fffdf9] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#1b362d]">¿Quieres esta ficha oficial?</p>
+                      <p className="text-[11px] text-[#1b362d]/70">
+                        Impresa en taller con QR + PIN o pase digital completo.
+                      </p>
+                    </div>
+                    <a
+                      href={`https://wa.me/56984579886?text=${encodeURIComponent(
+                        `Hola Taller ANIDA, me gustaría adquirir la ficha física o el pase digital de ${species.commonName} (Lámina ${species.plateNumber}).`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#1b362d] px-2.5 py-1 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#25473c] shrink-0"
+                    >
+                      <MessageCircle className="h-3 w-3 text-[#c8a642]" />
+                      <span>Taller</span>
+                    </a>
+                  </div>
+                </div>
               </div>
 
               {/* Back Audio Bar */}

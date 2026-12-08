@@ -1,5 +1,20 @@
 import React, { useState } from 'react';
-import { Award, BookOpen, Compass, Feather, Layers, Mic, Sparkles } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Feather,
+  Layers,
+  MessageCircle,
+  Mic,
+  QrCode,
+  Share2,
+  Sparkles,
+  Truck,
+  X,
+} from 'lucide-react';
 import type { SpeciesCardData } from '../types/species';
 
 interface PilarItem {
@@ -59,18 +74,41 @@ interface PortadaAlbumProps {
   speciesList: SpeciesCardData[];
   unlockedIds: Set<string>;
   totalCatalogCount: number;
+  savedAlbumCode?: string;
   onGoToAudio: () => void;
   onScrollToCollection: () => void;
+  onOpenUnlockModal?: () => void;
+  onOpenRecoverModal?: () => void;
 }
 
 export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
   speciesList,
   unlockedIds,
   totalCatalogCount,
+  savedAlbumCode,
   onGoToAudio,
   onScrollToCollection,
+  onOpenUnlockModal,
+  onOpenRecoverModal,
 }) => {
   const [activePilar, setActivePilar] = useState<string | null>(null);
+  const [showAcquisitionGuide, setShowAcquisitionGuide] = useState<boolean>(false);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem('anida_onboarded');
+    } catch {
+      return true;
+    }
+  });
+
+  const handleDismissOnboarding = () => {
+    setShowOnboarding(false);
+    try {
+      localStorage.setItem('anida_onboarded', '1');
+    } catch {
+      // ignore
+    }
+  };
 
   const unlockedCount = unlockedIds.size;
   const progressPct = Math.min(100, Math.round((unlockedCount / totalCatalogCount) * 100));
@@ -82,8 +120,222 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
     { name: 'Anfibios', total: 2 },
   ];
 
+  const workshopWhatsappNumber = '+56984579886';
+  const workshopWhatsappUrl = `https://wa.me/56984579886?text=${encodeURIComponent(
+    'Hola Taller ANIDA, vi la colección en la web y me gustaría consultar por fichas impresas con QR/PIN y la colección digital.'
+  )}`;
+
+  const handleShareBackupWhatsapp = () => {
+    if (!savedAlbumCode) return;
+    const text = `Hola, este es mi código de coleccionista ANIDA: ${savedAlbumCode}. Guardo este mensaje para restaurar mis láminas desbloqueadas en cualquier momento desde https://anida-web.anida-pichilemu.workers.dev`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="space-y-4">
+      {/* Subtle 3-Step First-Time Onboarding Strip */}
+      {showOnboarding && (
+        <div className="relative rounded-2xl border border-[#1b362d]/15 bg-[#f4f8f5] p-3.5 pr-10 text-xs text-[#1b362d]">
+          <button
+            type="button"
+            onClick={handleDismissOnboarding}
+            aria-label="Cerrar bienvenida"
+            className="absolute top-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#1b362d]/55 hover:bg-[#1b362d]/10 hover:text-[#1b362d]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <p className="font-bold text-[#1b362d]">
+            Bienvenido/a a ANIDA · Tu guía viva del Secano Costero
+          </p>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px]">
+            <div className="flex items-start gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1b362d] text-[10px] font-bold text-[#fffdf9]">
+                1
+              </span>
+              <span>
+                <strong>Colecciona:</strong> Desbloquea láminas con el QR y PIN de nuestras fichas
+                impresas o pase digital.
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#8c5a3c] text-[10px] font-bold text-[#fffdf9]">
+                2
+              </span>
+              <span>
+                <strong>Escucha gratis:</strong> Identifica cantos de aves en tiempo real desde la
+                pestaña Escuchar.
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#c8a642] text-[10px] font-bold text-[#1b362d]">
+                3
+              </span>
+              <span>
+                <strong>Mapea:</strong> Guarda tus avistamientos y descubre rutas desde Ciruelos a
+                Punta de Lobos.
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Guía de Adquisición & Respaldo Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#c8a642]/60 bg-[#fbf7ee] p-3.5 sm:px-5">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#c8a642]/20 text-[#8c5a3c]">
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-xs font-bold text-[#1b362d]">
+              ¿Ves láminas bloqueadas? Adquiere tus fichas o el pase digital
+            </p>
+            <p className="text-[11px] text-[#1b362d]/70">
+              Fichas impresas con QR + PIN o pase digital completo directo con Taller ANIDA en Pañul.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAcquisitionGuide((prev) => !prev)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#c8a642] bg-[#fffdf9] px-3 py-1.5 text-xs font-semibold text-[#8c5a3c] transition-colors hover:bg-[#f8efd4]"
+          >
+            <span>{showAcquisitionGuide ? 'Cerrar guía' : '¿Cómo conseguirlas?'}</span>
+            {showAcquisitionGuide ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <a
+            href={workshopWhatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1b362d] px-3.5 py-1.5 text-xs font-semibold text-[#fffdf9] transition-colors hover:bg-[#25473c]"
+          >
+            <MessageCircle className="h-3.5 w-3.5 text-[#c8a642]" aria-hidden="true" />
+            <span>Consultar al Taller</span>
+          </a>
+
+          {savedAlbumCode && (
+            <button
+              type="button"
+              onClick={handleShareBackupWhatsapp}
+              title="Respaldar mi código ANIDA en mi propio chat de WhatsApp"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1b362d]/25 bg-[#fffdf9] px-3 py-1.5 text-xs font-semibold text-[#1b362d] transition-colors hover:border-[#c8a642]"
+            >
+              <Share2 className="h-3.5 w-3.5 text-[#8c5a3c]" aria-hidden="true" />
+              <span>Respaldar {savedAlbumCode} en WhatsApp</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Acquisition Drawer */}
+      {showAcquisitionGuide && (
+        <div className="rounded-2xl border border-[#c8a642]/60 bg-[#fffdf9] p-5 shadow-md">
+          <div className="flex items-start justify-between gap-4 border-b border-[#e2dac8] pb-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-wider uppercase text-[#8c5a3c]">
+                Guía de Adquisición Oficial · Taller ANIDA
+              </p>
+              <h3 className="font-serif-editorial text-xl font-bold text-[#1b362d]">
+                Cómo desbloquear tus láminas del Secano Costero
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAcquisitionGuide(false)}
+              className="rounded-lg p-1 text-[#1b362d]/60 hover:bg-[#f7f4eb]"
+            >
+              <ChevronUp className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#8c5a3c] text-[#fffdf9]">
+                <QrCode className="h-4 w-4" />
+              </span>
+              <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
+                1. Fichas impresas con QR + PIN
+              </h4>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
+                Cada ficha oficial creada en nuestro taller incluye su código QR de alta resolución
+                y un PIN alfanumérico único. Al escanearla, anidas la especie de por vida en tu
+                álbum con su ficha técnica botánica y canto real.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#c8a642]/40 bg-[#fffbeb] p-4">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#c8a642] text-[#1b362d]">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
+                2. Colección Digital Completa
+              </h4>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
+                ¿Vives fuera de la región o prefieres disfrutar el archivo de aves y fauna en tu
+                teléfono sin esperar envío? Puedes adquirir directamente el pase digital con las 34
+                especies habilitadas de inmediato.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1b362d] text-[#fffdf9]">
+                <Truck className="h-4 w-4" />
+              </span>
+              <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
+                3. Envíos o Visita al Taller
+              </h4>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
+                Coordinamos despachos a Santiago y todas las regiones de Chile vía Starken o
+                Chilexpress. Si estás en la zona, visítanos en <strong>Cruce Pañul / Ciruelos</strong>{' '}
+                para conocer el proceso en persona.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1b362d]/10 bg-[#f4f8f5] p-3 text-xs text-[#1b362d]">
+            <p>
+              ¿Tienes dudas o quieres encargar tus fichas? Escríbenos directamente al WhatsApp oficial{' '}
+              <strong>{workshopWhatsappNumber}</strong>.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={workshopWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1b362d] px-3 py-1.5 font-semibold text-[#fffdf9] hover:bg-[#25473c]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#c8a642]" />
+                <span>Escribir por WhatsApp</span>
+              </a>
+              {onOpenUnlockModal && (
+                <button
+                  type="button"
+                  onClick={onOpenUnlockModal}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-3 py-1.5 font-semibold text-[#1b362d] hover:border-[#c8a642]"
+                >
+                  <span>Ya tengo un PIN</span>
+                </button>
+              )}
+              {onOpenRecoverModal && (
+                <button
+                  type="button"
+                  onClick={onOpenRecoverModal}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-3 py-1.5 font-semibold text-[#8c5a3c] hover:border-[#c8a642]"
+                >
+                  <span>Recuperar mi código ANIDA-XXXX</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Portada Hero Card */}
       <div className="overflow-hidden rounded-2xl border border-[#e2dac8] bg-[#fffdf9] p-5 shadow-[0_6px_22px_-12px_rgba(27,54,45,0.1)] sm:p-7">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
@@ -93,7 +345,7 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
               Solo se ama lo que se conoce, y se protege lo que se ama.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#1b362d]/80">
-              Cada pieza física creada en nuestro taller enlaza el diseño local con la biodiversidad
+              Cada ficha impresa creada en nuestro taller enlaza el diseño local con la biodiversidad
               viva de Ciruelos, Pañul, Alto Ramírez, Barrancas, Cáhuil, Punta de Lobos y Pichilemu.
             </p>
 
@@ -131,11 +383,11 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
 
           {/* Right Column: Callout + ¿Qué es ANIDA? 4 pasos */}
           <div className="space-y-4 lg:col-span-6">
-            {/* Callout: ¿Aún no tienes tu pieza física? */}
+            {/* Callout: ¿Aún no tienes tu ficha impresa? */}
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#c5dccb] bg-[#f4f8f5] p-4 sm:flex-row sm:items-center">
               <p className="text-xs leading-relaxed text-[#1b362d]/90">
                 <strong className="font-semibold text-[#1b362d]">
-                  ¿Aún no tienes tu pieza física?
+                  ¿Aún no tienes tu ficha oficial?
                 </strong>{' '}
                 Puedes usar gratis el identificador bioacústico de aves en vivo y explorar el mapa
                 territorial ahora mismo.
@@ -167,20 +419,20 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#1b362d]/80">
                 Un proyecto local y de conservación nacido entre <strong>Pañul y Ciruelos</strong>{' '}
-                que une piezas físicas creadas en taller con el patrimonio natural del corredor{' '}
+                que une fichas físicas impresas creadas en taller con el patrimonio natural del corredor{' '}
                 <strong>Ciruelos – Pichilemu</strong>.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
-                  <strong className="font-semibold text-[#1b362d]">1. Escanea tu pieza</strong>
+                  <strong className="font-semibold text-[#1b362d]">1. Escanea tu ficha</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Acerca tu teléfono al chip NFC o escanea el QR de tu pieza física ANIDA.
+                    Acerca tu teléfono al chip NFC o escanea el QR impreso en tu ficha física ANIDA.
                   </p>
                 </div>
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
                   <strong className="font-semibold text-[#1b362d]">2. Desbloquea la lámina</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Regístrala en tu álbum para revelar su ilustración, ficha técnica y canto real.
+                    Regístrala en tu álbum para revelar su ilustración botánica, ficha y canto real.
                   </p>
                 </div>
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
@@ -204,7 +456,9 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
         {/* Explorer Progress Footer inside Portada */}
         <div className="mt-5 border-t border-[#e2dac8] pt-4">
           <div className="flex items-baseline justify-between gap-4 text-xs sm:text-sm">
-            <span className="font-semibold text-[#1b362d]">Explorador/a ANIDA</span>
+            <span className="font-semibold text-[#1b362d]">
+              Explorador/a ANIDA {savedAlbumCode ? `(${savedAlbumCode})` : ''}
+            </span>
             <span className="font-medium tabular-nums text-[#1b362d]/75">
               {unlockedCount} de {totalCatalogCount} descubiertas ({progressPct}%)
             </span>

@@ -653,6 +653,44 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       entry.collectorName = collectorInput.name?.trim() || entry.collectorName;
       entry.collectorEmail = collectorInput.email?.trim() || entry.collectorEmail;
       entry.collectorWhatsapp = collectorInput.whatsapp?.trim() || entry.collectorWhatsapp;
+    } else {
+      // Auto-assign album code if none exists so pieces are NEVER orphaned
+      if (!assignedAlbumCode) {
+        assignedAlbumCode = entry.albumCode || generateAlbumCode();
+        entry.albumCode = assignedAlbumCode;
+        const defaultName =
+          entry.lotCategory === 'familiar'
+            ? 'Lote Familiar'
+            : entry.lotCategory === 'promocional'
+              ? 'Lote Promocional'
+              : 'Validado desde Taller';
+        const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+          .bind(assignedAlbumCode)
+          .first<Record<string, unknown>>();
+
+        if (colRow) {
+          await env.DB.prepare(
+            `UPDATE collectors SET pieces_validated = pieces_validated + 1 WHERE album_code = ?`
+          )
+            .bind(assignedAlbumCode)
+            .run();
+        } else {
+          await env.DB.prepare(
+            `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
+             VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+          )
+            .bind(
+              assignedAlbumCode,
+              entry.collectorName || defaultName,
+              entry.collectorEmail || '',
+              entry.collectorWhatsapp || '',
+              JSON.stringify(unlockedSpecies.map((sp) => sp.commonName)),
+              entry.lotCategory,
+              nowIso
+            )
+            .run();
+        }
+      }
     }
 
     await env.DB.prepare(
@@ -1145,6 +1183,143 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       )
       .run();
     return jsonResponse({ ok: true, entry });
+  }
+
+  if (action === 'admin-update-collector') {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
+    }
+    const albumCode =
+      typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const whatsapp = typeof body.whatsapp === 'string' ? body.whatsapp.trim() : '';
+
+    if (!albumCode) {
+      return jsonResponse({ ok: false, message: 'Código de álbum ANIDA requerido.' }, 400);
+    }
+
+    const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+      .bind(albumCode)
+      .first<Record<string, unknown>>();
+
+    if (colRow) {
+      await env.DB.prepare(
+        `UPDATE collectors SET name = CASE WHEN ? != '' THEN ? ELSE name END, email = ?, whatsapp = ? WHERE album_code = ?`
+      )
+        .bind(name, name, email, whatsapp, albumCode)
+        .run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
+         VALUES (?, ?, ?, ?, 1, '[]', 'familiar', 0, ?)`
+      )
+        .bind(albumCode, name || 'Coleccionista ANIDA', email, whatsapp, new Date().toISOString())
+        .run();
+    }
+
+    // Also update field_codes linked to this album
+    await env.DB.prepare(
+      `UPDATE field_codes SET collector_name = CASE WHEN ? != '' THEN ? ELSE collector_name END, collector_email = ?, collector_whatsapp = ? WHERE album_code = ?`
+    )
+      .bind(name, name, email, whatsapp, albumCode)
+      .run();
+
+    return jsonResponse({
+      ok: true,
+      collector: { albumCode, name, email, whatsapp },
+      message: 'Datos del coleccionista rectificados con éxito.',
+    });
+  }
+
+  if (action === 'admin-assign-collector') {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
+    }
+    const rawCode = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const whatsapp = typeof body.whatsapp === 'string' ? body.whatsapp.trim() : '';
+    let targetAlbumCode =
+      typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
+
+    const row = await env.DB.prepare(`SELECT * FROM field_codes WHERE code = ?`)
+      .bind(rawCode)
+      .first<Record<string, unknown>>();
+    if (!rawCode || !row) {
+      return jsonResponse({ ok: false, message: `Pieza "${rawCode}" no encontrada.` }, 404);
+    }
+    const entry = mapDbRowToPiece(row);
+
+    if (!targetAlbumCode) {
+      targetAlbumCode = entry.albumCode || generateAlbumCode();
+    }
+
+    entry.status = 'Validado';
+    entry.albumCode = targetAlbumCode;
+    if (name) entry.collectorName = name;
+    entry.collectorEmail = email;
+    entry.collectorWhatsapp = whatsapp;
+    entry.validatedAt = entry.validatedAt || new Date().toISOString();
+
+    const catalog = await getEffectiveCatalogD1(env.DB);
+    const unlockedSpecies = catalog.filter((sp) => entry.plates.includes(sp.plateNumber));
+
+    const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+      .bind(targetAlbumCode)
+      .first<Record<string, unknown>>();
+
+    if (colRow) {
+      let speciesNames: string[] = [];
+      try {
+        speciesNames = JSON.parse(String(colRow.species_names_json || '[]'));
+      } catch {
+        speciesNames = [];
+      }
+      unlockedSpecies.forEach((sp) => {
+        if (!speciesNames.includes(sp.commonName)) speciesNames.push(sp.commonName);
+      });
+
+      await env.DB.prepare(
+        `UPDATE collectors SET name = CASE WHEN ? != '' THEN ? ELSE name END, email = ?, whatsapp = ?, species_names_json = ? WHERE album_code = ?`
+      )
+        .bind(name, name, email, whatsapp, JSON.stringify(speciesNames), targetAlbumCode)
+        .run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
+         VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+      )
+        .bind(
+          targetAlbumCode,
+          name || entry.collectorName || 'Coleccionista ANIDA',
+          email || entry.collectorEmail || '',
+          whatsapp || entry.collectorWhatsapp || '',
+          JSON.stringify(unlockedSpecies.map((s) => s.commonName)),
+          entry.lotCategory,
+          entry.validatedAt
+        )
+        .run();
+    }
+
+    await env.DB.prepare(
+      `UPDATE field_codes SET status = 'Validado', album_code = ?, collector_name = ?, collector_email = ?, collector_whatsapp = ?, validated_at = ? WHERE code = ?`
+    )
+      .bind(
+        targetAlbumCode,
+        name || entry.collectorName || null,
+        email || entry.collectorEmail || null,
+        whatsapp || entry.collectorWhatsapp || null,
+        entry.validatedAt,
+        rawCode
+      )
+      .run();
+
+    return jsonResponse({
+      ok: true,
+      entry,
+      message: `Coleccionista "${name || entry.collectorName || 'ANIDA'}" asignado a la pieza ${entry.code} (Álbum ${targetAlbumCode}).`,
+    });
   }
 
   if (action === 'admin-save-lot') {

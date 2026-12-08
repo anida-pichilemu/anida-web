@@ -13,9 +13,13 @@ import {
   Eye,
   EyeOff,
   Gift,
+  LayoutGrid,
+  List,
   Loader2,
   Lock,
   LogOut,
+  Maximize2,
+  MessageCircle,
   Pencil,
   Plus,
   Printer,
@@ -30,6 +34,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -347,6 +352,26 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     qrDataUrl: string;
   } | null>(null);
   const [downloadingProjectZip, setDownloadingProjectZip] = useState(false);
+  const [piecesViewMode, setPiecesViewMode] = useState<'comfortable' | 'compact'>('comfortable');
+  const [expandedSpeciesId, setExpandedSpeciesId] = useState<string | null>(null);
+  const [editingCollector, setEditingCollector] = useState<{
+    albumCode: string;
+    name: string;
+    email: string;
+    whatsapp: string;
+  } | null>(null);
+  const [assigningPiece, setAssigningPiece] = useState<{
+    code: string;
+    albumCode: string;
+    name: string;
+    email: string;
+    whatsapp: string;
+  } | null>(null);
+  const [collectorSaveBusy, setCollectorSaveBusy] = useState<boolean>(false);
+  const [collectorSaveMsg, setCollectorSaveMsg] = useState<string | null>(null);
+  const [expandedSpeciesCollectorCode, setExpandedSpeciesCollectorCode] = useState<string | null>(
+    null
+  );
 
   // TAB 2: Agregar / Editar Especie & Compositor SVG + Ficha Científica del Reverso
   const [spId, setSpId] = useState('ANIDA-01');
@@ -670,6 +695,72 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       }
     } catch {
       // Ignore network errors
+    }
+  };
+
+  const handleSaveCollectorEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCollector) return;
+    setCollectorSaveBusy(true);
+    setCollectorSaveMsg(null);
+    try {
+      const res = await fetch('/api?action=admin-update-collector', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-key': adminKey,
+        },
+        body: JSON.stringify(editingCollector),
+      });
+      if (res.status === 403) {
+        clearAdminSession();
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (res.ok && data.ok) {
+        setCollectorSaveMsg(data.message || 'Coleccionista actualizado.');
+        setEditingCollector(null);
+        await loadAdminWorkspace(adminKey);
+      } else {
+        setCollectorSaveMsg(data.message || 'No se pudo actualizar el coleccionista.');
+      }
+    } catch {
+      setCollectorSaveMsg('Error de red al rectificar coleccionista.');
+    } finally {
+      setCollectorSaveBusy(false);
+    }
+  };
+
+  const handleAssignPieceCollector = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assigningPiece) return;
+    setCollectorSaveBusy(true);
+    setCollectorSaveMsg(null);
+    try {
+      const res = await fetch('/api?action=admin-assign-collector', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-key': adminKey,
+        },
+        body: JSON.stringify(assigningPiece),
+      });
+      if (res.status === 403) {
+        clearAdminSession();
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; message?: string };
+      if (res.ok && data.ok) {
+        setCollectorSaveMsg(data.message || 'Coleccionista asignado a la pieza.');
+        setAssigningPiece(null);
+        await loadAdminWorkspace(adminKey);
+      } else {
+        setCollectorSaveMsg(data.message || 'No se pudo asignar la pieza.');
+      }
+    } catch {
+      setCollectorSaveMsg('Error de red al asignar coleccionista.');
+    } finally {
+      setCollectorSaveBusy(false);
     }
   };
 
@@ -1733,10 +1824,56 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           className="min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 py-2 pr-4 pl-10 text-xs text-[#1b362d] placeholder:text-[#1b362d]/45 focus:border-[#c8a642] focus:outline-none"
                         />
                       </div>
-                      <p className="text-xs font-medium tabular-nums text-[#1b362d]/70">
-                        {filteredSpeciesForPieces.length} especies · {pieces.length} tokens totales
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div
+                          className="inline-flex rounded-xl border border-[#e2dac8] bg-[#f7f4eb] p-0.5 text-[11px]"
+                          role="group"
+                          aria-label="Modo de visualización de fichas"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setPiecesViewMode('comfortable')}
+                            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 font-semibold transition-colors ${
+                              piecesViewMode === 'comfortable'
+                                ? 'bg-[#1b362d] text-[#fffdf9]'
+                                : 'text-[#1b362d]/75 hover:text-[#1b362d]'
+                            }`}
+                          >
+                            <List className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Cómoda (1-2 col)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPiecesViewMode('compact')}
+                            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 font-semibold transition-colors ${
+                              piecesViewMode === 'compact'
+                                ? 'bg-[#1b362d] text-[#fffdf9]'
+                                : 'text-[#1b362d]/75 hover:text-[#1b362d]'
+                            }`}
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Compacta (4 col)</span>
+                          </button>
+                        </div>
+
+                        <p className="text-xs font-medium tabular-nums text-[#1b362d]/70">
+                          {filteredSpeciesForPieces.length} especies · {pieces.length} tokens
+                        </p>
+                      </div>
                     </div>
+
+                    {collectorSaveMsg && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#1b362d]/30 bg-[#e7efe9] px-3 py-2 text-xs font-medium text-[#1b362d]">
+                        <span>{collectorSaveMsg}</span>
+                        <button
+                          type="button"
+                          onClick={() => setCollectorSaveMsg(null)}
+                          className="text-current/70 hover:text-current"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
 
                     {nfcFeedback && (
                       <div
@@ -1762,7 +1899,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
 
                   {/* Species & Pieces Grid */}
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div
+                    className={
+                      piecesViewMode === 'comfortable'
+                        ? 'grid grid-cols-1 gap-4 lg:grid-cols-2'
+                        : 'grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                    }
+                  >
                     {filteredSpeciesForPieces.map((sp) => {
                       const spPieces = pieces.filter((p) => {
                         const plateMatch = p.plates.includes(sp.plateNumber);
@@ -1832,6 +1975,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                   >
                                     Editar
                                   </button>
+                                  <span className="text-[#1b362d]/25">|</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedSpeciesId(sp.id)}
+                                    title={`Agrandar ficha de ${sp.commonName}`}
+                                    className="inline-flex items-center gap-0.5 font-semibold text-[#1b362d] hover:text-[#8c5a3c]"
+                                  >
+                                    <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                                    <span>Agrandar</span>
+                                  </button>
                                 </div>
                               </div>
                             </div>
@@ -1859,7 +2012,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                   value={quickGenLotId}
                                   onChange={(e) => setQuickGenLotId(e.target.value)}
                                   aria-label={`Tipo de lote para ${sp.commonName}`}
-                                  className="min-h-[32px] min-w-0 flex-1 rounded-md border border-[#c8a642]/50 bg-[#fffdf9] px-2 text-[11px] font-medium text-[#1b362d]"
+                                  className="min-h-[36px] min-w-0 flex-1 rounded-md border border-[#c8a642]/50 bg-[#fffdf9] px-2 text-[11px] font-medium text-[#1b362d]"
                                 >
                                   {lots.map((lot) => (
                                     <option key={lot.id} value={lot.id}>
@@ -1871,7 +2024,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                   type="button"
                                   disabled={quickGenBusy}
                                   onClick={() => void handleQuickGenerateOneQr(sp)}
-                                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-md bg-[#1b362d] px-2.5 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-60"
+                                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-md bg-[#1b362d] px-3 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-60"
                                 >
                                   <QrCode className="h-3 w-3 text-[#c8a642]" aria-hidden="true" />
                                   <span>{quickGenBusy ? '...' : 'Crear QR'}</span>
@@ -1881,57 +2034,109 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           )}
 
                           {spPieces.length > 0 && (
-                            <div className="mt-3 max-h-48 space-y-2 overflow-y-auto border-t border-[#e2dac8] pt-2.5 pr-0.5">
+                            <div
+                              className={`mt-3 space-y-2 overflow-y-auto border-t border-[#e2dac8] pt-2.5 pr-0.5 ${
+                                piecesViewMode === 'comfortable' ? 'max-h-72' : 'max-h-48'
+                              }`}
+                            >
                               {spPieces.map((piece) => {
                                 const catMeta = LOT_CATEGORY_META[piece.lotCategory];
                                 const rowScopeKey = `${sp.id}::${piece.code}`;
+                                const isOrphanValidated =
+                                  piece.status === 'Validado' && !piece.albumCode;
                                 return (
                                   <div
                                     key={piece.code}
-                                    className="rounded-lg border border-[#e2dac8] bg-[#f7f4eb]/45 p-2 text-[11px]"
+                                    className="rounded-lg border border-[#e2dac8] bg-[#f7f4eb]/45 p-2.5 text-[11px]"
                                   >
-                                    <div className="flex items-start justify-between gap-2">
+                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                       <div className="min-w-0">
-                                        <p className="truncate font-mono text-[11px] font-bold text-[#1b362d]">
+                                        <p className="truncate font-mono text-xs font-bold text-[#1b362d]">
                                           {piece.code}
                                           {piece.plates.length > 1 && (
-                                            <span className="ml-1.5 font-sans text-[9px] font-semibold text-[#8c5a3c]">
+                                            <span className="ml-1.5 font-sans text-[10px] font-semibold text-[#8c5a3c]">
                                               (Pase {piece.plates.length} láminas)
                                             </span>
                                           )}
                                         </p>
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                           <span
                                             className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${catMeta.badgeClass}`}
                                           >
                                             {catMeta.label}
                                           </span>
-                                          <span className="text-[10px] text-[#1b362d]/75">
+                                          <span className="text-[11px] text-[#1b362d]/80">
                                             {piece.status} · PIN{' '}
                                             <strong className="font-mono text-[#23495d]">
                                               {piece.pin}
                                             </strong>
                                           </span>
                                         </div>
-                                        <p className="mt-0.5 text-[10px] tabular-nums text-[#1b362d]/65">
+                                        <p className="mt-1 text-[10px] tabular-nums text-[#1b362d]/70">
                                           Escaneos: {piece.scans}
-                                          {piece.albumCode ? ` · Álbum ${piece.albumCode}` : ''}
+                                          {piece.albumCode
+                                            ? ` · Álbum ${piece.albumCode}${
+                                                piece.collectorName ? ` (${piece.collectorName})` : ''
+                                              }`
+                                            : isOrphanValidated
+                                              ? ' · Sin coleccionista asignado'
+                                              : ''}
                                         </p>
+                                        {piece.status === 'Validado' && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setAssigningPiece({
+                                                code: piece.code,
+                                                albumCode: piece.albumCode || '',
+                                                name: piece.collectorName || '',
+                                                email: piece.collectorEmail || '',
+                                                whatsapp: piece.collectorWhatsapp || '',
+                                              })
+                                            }
+                                            className={`mt-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                                              isOrphanValidated
+                                                ? 'border-[#c8a642] bg-[#fff3cd] text-[#856404] hover:bg-[#ffe8a1]'
+                                                : 'border-[#e2dac8] bg-[#fffdf9] text-[#23495d] hover:border-[#c8a642]'
+                                            }`}
+                                          >
+                                            <UserPlus className="h-3 w-3" aria-hidden="true" />
+                                            <span>
+                                              {isOrphanValidated
+                                                ? 'Asignar Coleccionista'
+                                                : 'Editar / Asignar Dueño'}
+                                            </span>
+                                          </button>
+                                        )}
                                       </div>
 
-                                      <div className="grid shrink-0 grid-cols-2 gap-1">
+                                      <div
+                                        className={`grid shrink-0 gap-1.5 ${
+                                          piecesViewMode === 'comfortable'
+                                            ? 'grid-cols-3 sm:grid-cols-2'
+                                            : 'grid-cols-2'
+                                        }`}
+                                      >
                                         <button
                                           type="button"
                                           onClick={() => void handleOpenPieceQr(piece, sp.commonName)}
-                                          className="inline-flex items-center justify-center gap-1 rounded border border-[#c8a642]/60 bg-[#f8efd4] px-2 py-1 text-[10px] font-bold text-[#7a5812] hover:bg-[#f2e2b3]"
+                                          className={`inline-flex items-center justify-center gap-1 rounded-lg border border-[#c8a642]/60 bg-[#f8efd4] px-2.5 font-bold text-[#7a5812] hover:bg-[#f2e2b3] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
-                                          <QrCode className="h-2.5 w-2.5" aria-hidden="true" />
+                                          <QrCode className="h-3 w-3" aria-hidden="true" />
                                           <span>QR</span>
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => void handleCopyPieceUrl(piece, rowScopeKey)}
-                                          className="rounded bg-[#1b362d] px-2 py-1 text-[10px] font-semibold text-[#fffdf9] hover:bg-[#24473c]"
+                                          className={`rounded-lg bg-[#1b362d] px-2.5 font-semibold text-[#fffdf9] hover:bg-[#24473c] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
                                           {copiedPieceUrl === rowScopeKey ? 'Copiada' : 'URL'}
                                         </button>
@@ -1940,29 +2145,45 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                           onClick={() => void handleProgramNfcPiece(piece, rowScopeKey)}
                                           disabled={nfcBusyCode === rowScopeKey}
                                           title="Grabar URL del token en etiqueta NTAG215 vía Chrome Android"
-                                          className="inline-flex items-center justify-center gap-1 rounded border border-[#23495d]/35 bg-[#e5eff4] px-2 py-1 text-[10px] font-semibold text-[#23495d] hover:bg-[#d7e7f0]"
+                                          className={`inline-flex items-center justify-center gap-1 rounded-lg border border-[#23495d]/35 bg-[#e5eff4] px-2.5 font-semibold text-[#23495d] hover:bg-[#d7e7f0] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
-                                          <Radio className="h-2.5 w-2.5" aria-hidden="true" />
+                                          <Radio className="h-3 w-3" aria-hidden="true" />
                                           <span>{nfcBusyCode === rowScopeKey ? '...' : 'NFC'}</span>
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => void handlePieceAction(piece.code, 'validate')}
-                                          className="rounded bg-[#2d574a] px-2 py-1 text-[10px] font-semibold text-[#fffdf9] hover:bg-[#1b362d]"
+                                          className={`rounded-lg bg-[#2d574a] px-2.5 font-semibold text-[#fffdf9] hover:bg-[#1b362d] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
                                           Validar
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => void handlePieceAction(piece.code, 'release')}
-                                          className="rounded bg-[#c8a642] px-2 py-1 text-[10px] font-semibold text-[#1b362d] hover:bg-[#b59436]"
+                                          className={`rounded-lg bg-[#c8a642] px-2.5 font-semibold text-[#1b362d] hover:bg-[#b59436] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
                                           Liberar
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => void handlePieceAction(piece.code, 'delete')}
-                                          className="rounded border border-[#9f2d2d]/30 bg-[#f9ecec] px-2 py-1 text-[10px] font-semibold text-[#9f2d2d] hover:bg-[#9f2d2d] hover:text-[#fffdf9]"
+                                          className={`rounded-lg border border-[#9f2d2d]/30 bg-[#f9ecec] px-2.5 font-semibold text-[#9f2d2d] hover:bg-[#9f2d2d] hover:text-[#fffdf9] ${
+                                            piecesViewMode === 'comfortable'
+                                              ? 'min-h-[38px] text-[11px]'
+                                              : 'py-1 text-[10px]'
+                                          }`}
                                         >
                                           Borrar
                                         </button>
@@ -3762,28 +3983,94 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               <th className="py-2 pr-3">Correo</th>
                               <th className="py-2 pr-3">WhatsApp</th>
                               <th className="py-2 pr-3">Piezas</th>
-                              <th className="py-2">Especies</th>
+                              <th className="py-2 pr-3">Especies</th>
+                              <th className="py-2 text-right">Acciones</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#e2dac8]/60">
-                            {filteredCollectors.map((c) => (
-                              <tr key={c.albumCode}>
-                                <td className="py-2 pr-3 font-mono font-bold text-[#8c5a3c]">
-                                  {c.albumCode}
-                                </td>
-                                <td className="py-2 pr-3 font-semibold text-[#1b362d]">{c.name}</td>
-                                <td className="py-2 pr-3 text-[#1b362d]/75">{c.email || '—'}</td>
-                                <td className="py-2 pr-3 font-mono text-[11px] font-medium text-[#23495d]">
-                                  {c.whatsapp || '—'}
-                                </td>
-                                <td className="py-2 pr-3 font-bold tabular-nums text-[#1b362d]">
-                                  {c.piecesValidated} val.
-                                </td>
-                                <td className="py-2 text-[#1b362d]/75">
-                                  {c.speciesNames.join(', ')}
-                                </td>
-                              </tr>
-                            ))}
+                            {filteredCollectors.map((c) => {
+                              const isExpandedList = expandedSpeciesCollectorCode === c.albumCode;
+                              const isFullPass = c.speciesNames.length >= 10;
+                              const cleanPhone = (c.whatsapp || '').replace(/[^0-9]/g, '');
+                              return (
+                                <tr key={c.albumCode}>
+                                  <td className="py-2.5 pr-3 font-mono font-bold text-[#8c5a3c] whitespace-nowrap">
+                                    {c.albumCode}
+                                  </td>
+                                  <td className="py-2.5 pr-3 font-semibold text-[#1b362d]">
+                                    {c.name}
+                                  </td>
+                                  <td className="py-2.5 pr-3 text-[#1b362d]/75">
+                                    {c.email || '—'}
+                                  </td>
+                                  <td className="py-2.5 pr-3 font-mono text-[11px] font-medium text-[#23495d] whitespace-nowrap">
+                                    {cleanPhone ? (
+                                      <a
+                                        href={`https://wa.me/${cleanPhone}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Enviar WhatsApp a ${c.name}`}
+                                        className="inline-flex items-center gap-1 rounded-md border border-[#155724]/25 bg-[#dcfce7]/55 px-2 py-1 text-[11px] font-semibold text-[#155724] hover:bg-[#dcfce7]"
+                                      >
+                                        <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                                        <span>{c.whatsapp}</span>
+                                      </a>
+                                    ) : (
+                                      '—'
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 pr-3 font-bold tabular-nums text-[#1b362d] whitespace-nowrap">
+                                    {c.piecesValidated} val.
+                                  </td>
+                                  <td className="py-2.5 pr-3 text-[#1b362d]/75">
+                                    {isFullPass ? (
+                                      <div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="inline-flex items-center rounded-md border border-[#c8a642]/60 bg-[#fffbeb] px-2 py-0.5 text-[11px] font-semibold text-[#7a5812]">
+                                            Pase Completo ({c.speciesNames.length} especies)
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setExpandedSpeciesCollectorCode(
+                                                isExpandedList ? null : c.albumCode
+                                              )
+                                            }
+                                            className="text-[10px] font-semibold text-[#23495d] underline"
+                                          >
+                                            {isExpandedList ? 'Ocultar' : 'Ver'}
+                                          </button>
+                                        </div>
+                                        {isExpandedList && (
+                                          <p className="mt-1.5 text-[11px] leading-relaxed text-[#1b362d]/70">
+                                            {c.speciesNames.join(', ')}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <span>{c.speciesNames.join(', ') || '—'}</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 text-right whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEditingCollector({
+                                          albumCode: c.albumCode,
+                                          name: c.name,
+                                          email: c.email || '',
+                                          whatsapp: c.whatsapp || '',
+                                        })
+                                      }
+                                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#e2dac8] bg-[#f7f4eb] px-2.5 py-1 text-[11px] font-semibold text-[#1b362d] hover:border-[#c8a642]"
+                                    >
+                                      <Pencil className="h-3 w-3 text-[#8c5a3c]" aria-hidden="true" />
+                                      <span>Editar</span>
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -3882,9 +4169,32 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                   {r.scans}
                                 </td>
                                 <td className="py-2 pr-3 text-[#1b362d]/70">
-                                  {r.collectorName
-                                    ? `${r.collectorName} (${r.albumCode ?? ''})`
-                                    : 'Sin registrar'}
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span>
+                                      {r.collectorName
+                                        ? `${r.collectorName} (${r.albumCode ?? ''})`
+                                        : r.albumCode
+                                          ? `Álbum ${r.albumCode}`
+                                          : 'Sin registrar'}
+                                    </span>
+                                    {r.status === 'Validado' && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setAssigningPiece({
+                                            code: r.code,
+                                            albumCode: r.albumCode || '',
+                                            name: r.collectorName || '',
+                                            email: r.collectorEmail || '',
+                                            whatsapp: r.collectorWhatsapp || '',
+                                          })
+                                        }
+                                        className="rounded border border-[#c8a642]/70 bg-[#fffdf9] px-1.5 py-0.5 text-[10px] font-semibold text-[#8c5a3c] hover:bg-[#f8efd4]"
+                                      >
+                                        {r.collectorName ? 'Editar' : 'Asignar'}
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="py-2 tabular-nums text-[#1b362d]/70">
                                   {r.commercialReturnCount > 0
@@ -4233,6 +4543,395 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               className="h-full w-full flex-1 border-0 bg-[#f7f4eb]"
             />
           </div>
+        </div>
+      )}
+
+      {/* Expanded Species Pieces Modal (for easy reading on mobile & desktop) */}
+      {expandedSpeciesId && (() => {
+        const sp = catalog.find((item) => item.id === expandedSpeciesId);
+        if (!sp) return null;
+        const spPieces = pieces.filter((p) => {
+          const plateMatch = p.plates.includes(sp.plateNumber);
+          if (!plateMatch) return false;
+          if (pieceLotFilter !== 'all' && p.lotCategory !== pieceLotFilter) return false;
+          if (pieceStatusFilter !== 'all' && p.status !== pieceStatusFilter) return false;
+          return true;
+        });
+
+        return (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d1411]/80 p-3 sm:p-6 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Vista ampliada de ${sp.commonName}`}
+          >
+            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#c8a642]/50 bg-[#fffdf9] shadow-2xl">
+              <div className="flex items-center justify-between gap-3 border-b border-[#e2dac8] bg-[#1b362d] px-5 py-3.5 text-[#fffdf9]">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-[#c8a642]">
+                    {sp.id} · {sp.series} · Lámina {sp.plateNumber}
+                  </p>
+                  <h3 className="truncate font-serif-editorial text-xl font-bold">
+                    {sp.commonName} ({spPieces.length} fichas)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedSpeciesId(null)}
+                  aria-label="Cerrar vista ampliada"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 text-[#fffdf9] hover:bg-[#24473c]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                {spPieces.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#1b362d]/65">
+                    No hay tokens que coincidan con el filtro actual para esta especie.
+                  </p>
+                ) : (
+                  spPieces.map((piece) => {
+                    const catMeta = LOT_CATEGORY_META[piece.lotCategory];
+                    const rowScopeKey = `exp::${sp.id}::${piece.code}`;
+                    const isOrphanValidated = piece.status === 'Validado' && !piece.albumCode;
+                    return (
+                      <div
+                        key={piece.code}
+                        className="rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-sm font-bold text-[#1b362d]">
+                                {piece.code}
+                              </span>
+                              <span
+                                className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${catMeta.badgeClass}`}
+                              >
+                                {catMeta.label}
+                              </span>
+                              {piece.plates.length > 1 && (
+                                <span className="rounded bg-[#8c5a3c]/15 px-2 py-0.5 text-[10px] font-semibold text-[#8c5a3c]">
+                                  Pase {piece.plates.length} láminas
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[#1b362d]/80">
+                              Estado: <strong>{piece.status}</strong> · PIN:{' '}
+                              <strong className="font-mono text-sm text-[#23495d]">
+                                {piece.pin}
+                              </strong>{' '}
+                              · Escaneos: <strong>{piece.scans}</strong>
+                            </p>
+                            <p className="text-xs text-[#1b362d]/70">
+                              {piece.albumCode
+                                ? `Álbum: ${piece.albumCode}${
+                                    piece.collectorName ? ` · ${piece.collectorName}` : ''
+                                  }`
+                                : isOrphanValidated
+                                  ? 'Validado sin coleccionista registrado'
+                                  : 'Disponible para entregar o validar'}
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenPieceQr(piece, sp.commonName)}
+                              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#c8a642] bg-[#f8efd4] px-3.5 text-xs font-bold text-[#7a5812] hover:bg-[#f2e2b3]"
+                            >
+                              <QrCode className="h-4 w-4" />
+                              <span>QR</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyPieceUrl(piece, rowScopeKey)}
+                              className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#1b362d] px-3.5 text-xs font-semibold text-[#fffdf9] hover:bg-[#24473c]"
+                            >
+                              {copiedPieceUrl === rowScopeKey ? 'Copiada' : 'URL'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleProgramNfcPiece(piece, rowScopeKey)}
+                              disabled={nfcBusyCode === rowScopeKey}
+                              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#23495d]/35 bg-[#e5eff4] px-3.5 text-xs font-semibold text-[#23495d] hover:bg-[#d7e7f0]"
+                            >
+                              <Radio className="h-4 w-4" />
+                              <span>NFC</span>
+                            </button>
+                            {piece.status === 'Validado' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAssigningPiece({
+                                    code: piece.code,
+                                    albumCode: piece.albumCode || '',
+                                    name: piece.collectorName || '',
+                                    email: piece.collectorEmail || '',
+                                    whatsapp: piece.collectorWhatsapp || '',
+                                  })
+                                }
+                                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#c8a642] bg-[#fffdf9] px-3.5 text-xs font-semibold text-[#8c5a3c] hover:bg-[#f8efd4]"
+                              >
+                                <UserPlus className="h-4 w-4" />
+                                <span>{isOrphanValidated ? 'Asignar' : 'Dueño'}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void handlePieceAction(piece.code, 'validate')}
+                              className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#2d574a] px-3.5 text-xs font-semibold text-[#fffdf9] hover:bg-[#1b362d]"
+                            >
+                              Validar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handlePieceAction(piece.code, 'release')}
+                              className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#c8a642] px-3.5 text-xs font-semibold text-[#1b362d] hover:bg-[#b59436]"
+                            >
+                              Liberar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handlePieceAction(piece.code, 'delete')}
+                              className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#9f2d2d]/30 bg-[#f9ecec] px-3.5 text-xs font-semibold text-[#9f2d2d] hover:bg-[#9f2d2d] hover:text-[#fffdf9]"
+                            >
+                              Borrar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Edit Collector Modal (Rectificación de Nombre, Correo, WhatsApp) */}
+      {editingCollector && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0d1411]/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rectificar datos de coleccionista"
+        >
+          <form
+            onSubmit={(e) => void handleSaveCollectorEdit(e)}
+            className="w-full max-w-md rounded-2xl border border-[#e2dac8] bg-[#fffdf9] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase text-[#8c5a3c]">
+                  Álbum {editingCollector.albumCode}
+                </p>
+                <h3 className="font-serif-editorial text-xl font-bold text-[#1b362d]">
+                  Rectificar datos del coleccionista
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCollector(null)}
+                className="rounded-lg p-1 text-[#1b362d]/60 hover:bg-[#f7f4eb]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1b362d]">
+                  Nombre completo
+                </label>
+                <input
+                  type="text"
+                  value={editingCollector.name}
+                  onChange={(e) =>
+                    setEditingCollector((prev) =>
+                      prev ? { ...prev, name: e.target.value } : null
+                    )
+                  }
+                  required
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1b362d]">
+                  WhatsApp (+569...)
+                </label>
+                <input
+                  type="tel"
+                  value={editingCollector.whatsapp}
+                  onChange={(e) =>
+                    setEditingCollector((prev) =>
+                      prev ? { ...prev, whatsapp: e.target.value } : null
+                    )
+                  }
+                  placeholder="+569..."
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1b362d]">
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  value={editingCollector.email}
+                  onChange={(e) =>
+                    setEditingCollector((prev) =>
+                      prev ? { ...prev, email: e.target.value } : null
+                    )
+                  }
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCollector(null)}
+                className="min-h-[42px] rounded-xl border border-[#e2dac8] px-4 text-xs font-semibold text-[#1b362d]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={collectorSaveBusy}
+                className="min-h-[42px] rounded-xl bg-[#1b362d] px-4 text-xs font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-60"
+              >
+                {collectorSaveBusy ? 'Guardando...' : 'Guardar Cambios'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Assign Collector Modal (for orphaned validated pieces like VALE-FULLZ49) */}
+      {assigningPiece && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0d1411]/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Asignar coleccionista a ficha validada"
+        >
+          <form
+            onSubmit={(e) => void handleAssignPieceCollector(e)}
+            className="w-full max-w-md rounded-2xl border border-[#c8a642] bg-[#fffdf9] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase text-[#8c5a3c]">
+                  Token {assigningPiece.code}
+                </p>
+                <h3 className="font-serif-editorial text-xl font-bold text-[#1b362d]">
+                  Asignar o actualizar coleccionista
+                </h3>
+                <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
+                  Vincula esta ficha validada a un álbum ANIDA-XXXX para que aparezca en el
+                  directorio activo sin afectar datos previos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssigningPiece(null)}
+                className="rounded-lg p-1 text-[#1b362d]/60 hover:bg-[#f7f4eb]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1b362d]">
+                  Nombre completo del coleccionista *
+                </label>
+                <input
+                  type="text"
+                  value={assigningPiece.name}
+                  onChange={(e) =>
+                    setAssigningPiece((prev) =>
+                      prev ? { ...prev, name: e.target.value } : null
+                    )
+                  }
+                  placeholder="Ej. Valeska Arriaza"
+                  required
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1b362d]">
+                  Código de Álbum ANIDA (deja vacío para generar uno nuevo)
+                </label>
+                <input
+                  type="text"
+                  value={assigningPiece.albumCode}
+                  onChange={(e) =>
+                    setAssigningPiece((prev) =>
+                      prev ? { ...prev, albumCode: e.target.value.toUpperCase() } : null
+                    )
+                  }
+                  placeholder="Ej. ANIDA-VALE (opcional)"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 font-mono text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1b362d]">
+                    WhatsApp
+                  </label>
+                  <input
+                    type="tel"
+                    value={assigningPiece.whatsapp}
+                    onChange={(e) =>
+                      setAssigningPiece((prev) =>
+                        prev ? { ...prev, whatsapp: e.target.value } : null
+                      )
+                    }
+                    placeholder="+569..."
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1b362d]">
+                    Correo
+                  </label>
+                  <input
+                    type="email"
+                    value={assigningPiece.email}
+                    onChange={(e) =>
+                      setAssigningPiece((prev) =>
+                        prev ? { ...prev, email: e.target.value } : null
+                      )
+                    }
+                    placeholder="correo@..."
+                    className="mt-1 min-h-[42px] w-full rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAssigningPiece(null)}
+                className="min-h-[42px] rounded-xl border border-[#e2dac8] px-4 text-xs font-semibold text-[#1b362d]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={collectorSaveBusy}
+                className="min-h-[42px] rounded-xl bg-[#1b362d] px-4 text-xs font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-60"
+              >
+                {collectorSaveBusy ? 'Asignando...' : 'Asignar Coleccionista'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

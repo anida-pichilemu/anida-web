@@ -39,6 +39,7 @@ import {
 } from '../utils/bioacousticEngine';
 import { useResolvedBirdInfo } from '../utils/birdFieldGuide';
 import { birdCallPlayer } from '../utils/birdCallSynth';
+import type { UserSighting } from '../utils/fieldExports';
 import { FieldPostcardModal } from './FieldPostcardModal';
 import { MerlinSpeciesModal, type MerlinModalSpeciesInput } from './MerlinSpeciesModal';
 import { SpeciesCard } from './SpeciesCard';
@@ -60,6 +61,7 @@ interface EscucharViewProps {
   initialSessionId?: string;
   initialSpeciesKey?: string;
   initialSeekSec?: number | null;
+  onAddSighting?: (sighting: UserSighting) => void;
 }
 
 interface SessionSpeciesDetection {
@@ -132,6 +134,8 @@ interface DetectedBirdRowProps {
   onOpenPostcard: (det: SessionSpeciesDetection) => void;
   onShareSpecies: (det: SessionSpeciesDetection, moment?: SoundSessionMoment) => void;
   onOpenAnidaCard?: (species: SpeciesCardData) => void;
+  onSaveToMap: (det: SessionSpeciesDetection) => void;
+  isSavedToMap: boolean;
   onDismiss: (key: string) => void;
 }
 
@@ -152,6 +156,8 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
   onOpenPostcard,
   onShareSpecies,
   onOpenAnidaCard,
+  onSaveToMap,
+  isSavedToMap,
   onDismiss,
 }) => {
   const { photoUrl, commonName, onImageError } = useResolvedBirdInfo(
@@ -276,6 +282,30 @@ const DetectedBirdRow: React.FC<DetectedBirdRowProps> = ({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            onClick={() => onSaveToMap(resolvedDet)}
+            title={isSavedToMap ? 'Guardado en el mapa territorial' : `Guardar avistamiento de ${commonName} en el mapa`}
+            aria-label={`Guardar avistamiento de ${commonName} en el mapa`}
+            className={`inline-flex h-10 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition-colors ${
+              isSavedToMap
+                ? 'border-[#155724]/40 bg-[#dcfce7] text-[#155724]'
+                : 'border-[#1b362d]/25 bg-[#f4f8f5] text-[#1b362d] hover:border-[#1b362d]'
+            }`}
+          >
+            {isSavedToMap ? (
+              <>
+                <CheckCircle2 className="h-4 w-4 text-[#155724]" aria-hidden="true" />
+                <span className="hidden sm:inline">Guardado</span>
+              </>
+            ) : (
+              <>
+                <MapPin className="h-4 w-4 text-[#2f6d52]" aria-hidden="true" />
+                <span className="hidden sm:inline">En Mapa</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => onOpenPostcard(resolvedDet)}
             title={`Sacar foto y crear Postal de Campo de ${commonName}`}
             aria-label={`Crear Postal de Campo de ${commonName}`}
@@ -387,6 +417,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   initialSessionId,
   initialSpeciesKey,
   initialSeekSec,
+  onAddSighting,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -487,6 +518,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const [savingOnline, setSavingOnline] = useState<boolean>(false);
   const [sessionTitleDraft, setSessionTitleDraft] = useState<string>('');
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const [savedToMapKeys, setSavedToMapKeys] = useState<Set<string>>(() => new Set());
 
   // Merlin Species Profile modal + Official call + 3D Card modal + Photo ID
   const [merlinModalKey, setMerlinModalKey] = useState<string | null>(null);
@@ -1535,6 +1567,65 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     [ensureSavedOnlineSession]
   );
 
+  const handleSaveSpeciesToMap = useCallback(
+    async (det: SessionSpeciesDetection) => {
+      if (savedToMapKeys.has(det.key)) return;
+      let linkedSessionId = activeOnlineSession?.id;
+      if (!linkedSessionId && recordedChunksRef.current.length > 0 && !listening) {
+        const saved = await ensureSavedOnlineSession();
+        if (saved) linkedSessionId = saved.id;
+      }
+
+      const newSighting: UserSighting = {
+        id: `bio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        speciesId: det.anidaSpecies?.id ?? det.scientificName,
+        commonName: det.commonName,
+        scientificName: det.scientificName,
+        plateNumber: det.anidaSpecies?.plateNumber ?? '00',
+        locality: geoContext.nearestLocality,
+        lat: geoContext.lat,
+        lng: geoContext.lon,
+        observedAt: new Date().toISOString(),
+        notes: `Registro bioacústico BirdNET (${det.bestConfidence}% conf.) · ${
+          det.moments.length
+        } ${det.moments.length === 1 ? 'canto' : 'cantos'}`,
+        source: coords ? 'gps' : 'manual',
+        soundSessionId: linkedSessionId,
+        synced: false,
+      };
+
+      try {
+        const res = await fetch('/api/sightings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newSighting),
+        });
+        if (res.ok) {
+          newSighting.synced = true;
+        }
+      } catch {
+        // Offline fallback keeps local sighting
+      }
+
+      onAddSighting?.(newSighting);
+      setSavedToMapKeys((prev) => new Set(prev).add(det.key));
+      setShareFeedback(
+        `¡Avistamiento de ${det.commonName} guardado en el mapa (${geoContext.nearestLocality})!`
+      );
+    },
+    [
+      activeOnlineSession?.id,
+      coords,
+      ensureSavedOnlineSession,
+      geoContext.lat,
+      geoContext.lon,
+      geoContext.nearestLocality,
+      listening,
+      onAddSighting,
+      savedToMapKeys,
+    ]
+  );
+
   const handleDeleteOnlineSession = async (id: string) => {
     try {
       const res = await fetch(`/api/sound-sessions/${encodeURIComponent(id)}`, {
@@ -2316,6 +2407,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                           onOpenTempAnidaPreview?.(anidaSp);
                         }
                       }}
+                      onSaveToMap={(resolvedDet) => void handleSaveSpeciesToMap(resolvedDet)}
+                      isSavedToMap={savedToMapKeys.has(det.key)}
                       onDismiss={handleDismissSpecies}
                     />
                   );
