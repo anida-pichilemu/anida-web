@@ -100,6 +100,10 @@ interface SpeciesKpiRow {
   totalPieces: number;
   validatedPieces: number;
   availablePieces: number;
+  singleValidated?: number;
+  singleTotal?: number;
+  packValidated?: number;
+  packTotal?: number;
 }
 
 interface AdminMetricsResponse {
@@ -372,6 +376,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [expandedSpeciesCollectorCode, setExpandedSpeciesCollectorCode] = useState<string | null>(
     null
   );
+  const [speciesTopOrder, setSpeciesTopOrder] = useState<'most' | 'least'>('most');
+  const [showSpeciesMovementTable, setShowSpeciesMovementTable] = useState<boolean>(false);
+  const [speciesMovementSearch, setSpeciesMovementSearch] = useState<string>('');
 
   // TAB 2: Agregar / Editar Especie & Compositor SVG + Ficha Científica del Reverso
   const [spId, setSpId] = useState('ANIDA-01');
@@ -1673,7 +1680,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    if (tab.id === 'metricas' || tab.id === 'validar') {
+                      void loadAdminWorkspace(adminKey);
+                    }
+                  }}
                   className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? 'border-[#1b362d] bg-[#1b362d] text-[#fffdf9]'
@@ -3894,21 +3906,73 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     </div>
 
                     <div className="rounded-xl border border-[#e2dac8] bg-[#fffdf9] p-4">
-                      <h4 className="text-xs font-bold text-[#1b362d]">Top Piezas Validadas</h4>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-bold text-[#1b362d]">
+                            {speciesTopOrder === 'most'
+                              ? 'Animales con Mayor Movimiento'
+                              : 'Animales con Menor Movimiento'}
+                          </h4>
+                          <p className="text-[10px] text-[#1b362d]/65">
+                            Cuenta fichas individuales + paquetes (excluye pases de 34 especies)
+                          </p>
+                        </div>
+                        <div className="inline-flex rounded-lg border border-[#e2dac8] bg-[#f7f4eb] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setSpeciesTopOrder('most')}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors ${
+                              speciesTopOrder === 'most'
+                                ? 'bg-[#1b362d] text-[#fffdf9]'
+                                : 'text-[#1b362d]/70 hover:text-[#1b362d]'
+                            }`}
+                          >
+                            Más movidos
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSpeciesTopOrder('least')}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors ${
+                              speciesTopOrder === 'least'
+                                ? 'bg-[#1b362d] text-[#fffdf9]'
+                                : 'text-[#1b362d]/70 hover:text-[#1b362d]'
+                            }`}
+                          >
+                            Menos movidos
+                          </button>
+                        </div>
+                      </div>
                       <div className="mt-3 space-y-2.5">
-                        {metrics.topValidated.map((row) => {
+                        {(speciesTopOrder === 'most'
+                          ? metrics.topValidated
+                          : [...metrics.speciesStats]
+                              .sort(
+                                (a, b) =>
+                                  a.validatedPieces - b.validatedPieces ||
+                                  a.scans - b.scans ||
+                                  Number(a.plateNumber) - Number(b.plateNumber)
+                              )
+                              .slice(0, 8)
+                        ).map((row) => {
                           const pct =
                             row.totalPieces > 0
                               ? Math.round((row.validatedPieces / row.totalPieces) * 100)
                               : 0;
+                          const sVal = row.singleValidated ?? 0;
+                          const pVal = row.packValidated ?? 0;
                           return (
                             <div key={row.id} className="text-xs">
-                              <div className="flex justify-between font-semibold text-[#1b362d]">
-                                <span>
+                              <div className="flex items-center justify-between gap-2 font-semibold text-[#1b362d]">
+                                <span className="truncate">
                                   {row.id} · {row.commonName}
                                 </span>
-                                <span className="tabular-nums text-[#1b362d]">
+                                <span className="shrink-0 tabular-nums text-[#1b362d]">
                                   {row.validatedPieces}/{row.totalPieces}
+                                  {(sVal > 0 || pVal > 0) && (
+                                    <span className="ml-1 font-normal text-[10px] text-[#8c5a3c]">
+                                      ({sVal} ind · {pVal} paq)
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                               <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#e2dac8]/70">
@@ -3922,6 +3986,97 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         })}
                       </div>
                     </div>
+                  </div>
+
+                  {/* Full 34-Species Movement Breakdown (Individual + Packages) */}
+                  <div className="rounded-xl border border-[#e2dac8] bg-[#fffdf9] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-[#1b362d]">
+                          Control Completo de Movimiento por Animal (Fichas + Paquetes)
+                        </h4>
+                        <p className="text-[11px] text-[#1b362d]/70">
+                          Compara qué especies rotan más o menos entre piezas individuales y paquetes armados.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowSpeciesMovementTable((prev) => !prev)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#e2dac8] bg-[#f7f4eb] px-3 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642]"
+                      >
+                        {showSpeciesMovementTable ? 'Ocultar tabla completa' : `Ver las ${metrics.speciesStats.length} especies`}
+                      </button>
+                    </div>
+
+                    {showSpeciesMovementTable && (
+                      <div className="mt-3 space-y-3">
+                        <input
+                          type="search"
+                          value={speciesMovementSearch}
+                          onChange={(e) => setSpeciesMovementSearch(e.target.value)}
+                          placeholder="Filtrar especie (ej. Águila, Loica, Cisne...)"
+                          className="min-h-[36px] w-full max-w-sm rounded-lg border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                        />
+                        <div className="max-h-80 overflow-auto rounded-lg border border-[#e2dac8]/70">
+                          <table className="w-full text-left text-xs">
+                            <thead className="sticky top-0 bg-[#f7f4eb] text-[10px] font-bold text-[#1b362d]/80 uppercase">
+                              <tr>
+                                <th className="px-3 py-2">Especie</th>
+                                <th className="px-3 py-2 text-right">Individuales</th>
+                                <th className="px-3 py-2 text-right">En Paquetes</th>
+                                <th className="px-3 py-2 text-right">Total Validado</th>
+                                <th className="px-3 py-2 text-right">Disponibles</th>
+                                <th className="px-3 py-2 text-right">Escaneos</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#e2dac8]/60">
+                              {[...metrics.speciesStats]
+                                .filter((sp) => {
+                                  const q = speciesMovementSearch.trim().toLowerCase();
+                                  if (!q) return true;
+                                  return (
+                                    sp.commonName.toLowerCase().includes(q) ||
+                                    sp.id.toLowerCase().includes(q) ||
+                                    sp.series.toLowerCase().includes(q)
+                                  );
+                                })
+                                .sort((a, b) =>
+                                  speciesTopOrder === 'most'
+                                    ? b.validatedPieces - a.validatedPieces ||
+                                      b.scans - a.scans ||
+                                      Number(a.plateNumber) - Number(b.plateNumber)
+                                    : a.validatedPieces - b.validatedPieces ||
+                                      a.scans - b.scans ||
+                                      Number(a.plateNumber) - Number(b.plateNumber)
+                                )
+                                .map((sp) => (
+                                  <tr key={sp.id} className="hover:bg-[#f7f4eb]/40">
+                                    <td className="px-3 py-2 font-semibold text-[#1b362d]">
+                                      <span className="font-mono text-[10px] text-[#8c5a3c]">{sp.id}</span>{' '}
+                                      {sp.commonName}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[#1b362d]/80">
+                                      {sp.singleValidated ?? 0}/{sp.singleTotal ?? 0}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[#1b362d]/80">
+                                      {sp.packValidated ?? 0}/{sp.packTotal ?? 0}
+                                    </td>
+                                    <td className="px-3 py-2 text-right font-bold tabular-nums text-[#1b362d]">
+                                      {sp.validatedPieces}/{sp.totalPieces}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[#155724]">
+                                      {sp.availablePieces}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums text-[#23495d]">
+                                      {sp.scans}
+                                    </td>
+                                  </tr>
+                                ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Workshop Restock Alerts */}
@@ -4019,8 +4174,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                       '—'
                                     )}
                                   </td>
-                                  <td className="py-2.5 pr-3 font-bold tabular-nums text-[#1b362d] whitespace-nowrap">
-                                    {c.piecesValidated} val.
+                                  <td className="py-2.5 pr-3 text-[#1b362d]">
+                                    <div className="font-bold tabular-nums whitespace-nowrap">
+                                      {c.piecesValidated} val.
+                                    </div>
+                                    {(() => {
+                                      const linkedCodes = pieces
+                                        .filter((p) => p.albumCode === c.albumCode)
+                                        .map((p) => p.code);
+                                      return linkedCodes.length > 0 ? (
+                                        <div className="mt-0.5 font-mono text-[10px] text-[#1b362d]/65">
+                                          {linkedCodes.join(', ')}
+                                        </div>
+                                      ) : null;
+                                    })()}
                                   </td>
                                   <td className="py-2.5 pr-3 text-[#1b362d]/75">
                                     {isFullPass ? (

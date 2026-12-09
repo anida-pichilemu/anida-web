@@ -1017,18 +1017,65 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       typeof body.prefix === 'string' && body.prefix.trim()
         ? body.prefix.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
         : 'ANIDA';
-    const quantity = Math.min(50, Math.max(1, Number.parseInt(String(body.quantity ?? '1'), 10) || 1));
-    const customLabel = typeof body.label === 'string' ? body.label.trim() : '';
-    const lot = lots.find((l) => l.prefix === prefix) ?? {
-      id: `LOT-${prefix}`,
-      prefix,
-      name: `Lote ${prefix}`,
-      category: 'comercial' as LotCategory,
+    const quantity = Math.min(
+      50,
+      Math.max(1, Number.parseInt(String(body.count ?? body.quantity ?? '1'), 10) || 1)
+    );
+    const lotId = typeof body.lotId === 'string' ? body.lotId.trim() : '';
+    const rawCustomLabel =
+      typeof body.customLabel === 'string'
+        ? body.customLabel.trim()
+        : typeof body.label === 'string'
+          ? body.label.trim()
+          : '';
+    const customLabel = rawCustomLabel;
+    const matchedLot =
+      (lotId ? lots.find((l) => l.id === lotId) : undefined) ??
+      lots.find((l) => l.prefix === prefix) ?? {
+        id: `LOT-${prefix}`,
+        prefix,
+        name: `Lote ${prefix}`,
+        category: 'comercial' as LotCategory,
+      };
+    const explicitCategory = body.lotCategory as LotCategory | undefined;
+    const lot: LotDefinition = {
+      ...matchedLot,
+      category:
+        explicitCategory && LOT_CATEGORY_LABELS[explicitCategory]
+          ? explicitCategory
+          : matchedLot.category,
     };
+    const customCode =
+      quantity === 1 && typeof body.customCode === 'string'
+        ? body.customCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '')
+        : '';
+    const customPin =
+      quantity === 1 && typeof body.customPin === 'string'
+        ? body.customPin.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : '';
+
     const existingCodesRows = await env.DB.prepare(`SELECT code FROM field_codes`).all<{
       code: string;
     }>();
     const existingCodesSet = new Set((existingCodesRows.results ?? []).map((r) => r.code));
+
+    if (customCode && (customCode.length < 4 || existingCodesSet.has(customCode))) {
+      return jsonResponse(
+        {
+          ok: false,
+          message: existingCodesSet.has(customCode)
+            ? `El token ${customCode} ya existe.`
+            : 'El token personalizado debe tener al menos 4 caracteres.',
+        },
+        400
+      );
+    }
+    if (customPin && !/^[A-Z0-9]{4,8}$/.test(customPin)) {
+      return jsonResponse(
+        { ok: false, message: 'El PIN personalizado debe tener entre 4 y 8 letras o números.' },
+        400
+      );
+    }
 
     const entries: AdminPieceRecord[] = [];
     const stmts = [];
@@ -1047,12 +1094,13 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           : `Pack ${selectedSpecies.length} Láminas (${selectedSpecies.map((s) => s.commonName).slice(0, 3).join(', ')})`;
 
     for (let i = 0; i < quantity; i++) {
-      let code = `${prefix}-${plateTag}${generateAlphanumericPin(3)}`;
+      let code =
+        i === 0 && customCode ? customCode : `${prefix}-${plateTag}${generateAlphanumericPin(3)}`;
       while (existingCodesSet.has(code)) {
         code = `${prefix}-${plateTag}${generateAlphanumericPin(3)}`;
       }
       existingCodesSet.add(code);
-      const pin = generateAlphanumericPin(4);
+      const pin = i === 0 && customPin ? customPin : generateAlphanumericPin(4);
       const entry: AdminPieceRecord = {
         code,
         pin,

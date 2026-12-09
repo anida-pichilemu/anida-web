@@ -824,16 +824,23 @@ function buildFullMetrics() {
     };
   });
 
-  // Per Species Stats
+  // Per Species Stats (fichas individuales + paquetes curados, excluyendo pases de colección completa)
   const speciesStats = catalog.map((sp) => {
-    const spPieces = pieces.filter((p) => p.plates.includes(sp.plateNumber));
-    const singlePlatePieces = pieces.filter(
+    const singlePieces = pieces.filter(
       (p) => p.plates.length === 1 && p.plates[0] === sp.plateNumber
     );
-    const scoped = singlePlatePieces.length > 0 ? singlePlatePieces : spPieces;
-    const valPieces = scoped.filter((p) => p.status === 'Validado').length;
-    const availPieces = scoped.filter((p) => p.status === 'Disponible').length;
-    const scansFromPieces = singlePlatePieces.reduce((acc, p) => acc + p.scans, 0);
+    const packPieces = pieces.filter(
+      (p) =>
+        p.plates.length > 1 &&
+        p.plates.length < catalog.length &&
+        p.plates.includes(sp.plateNumber)
+    );
+    const targetedPieces = [...singlePieces, ...packPieces];
+    const singleValidated = singlePieces.filter((p) => p.status === 'Validado').length;
+    const packValidated = packPieces.filter((p) => p.status === 'Validado').length;
+    const valPieces = singleValidated + packValidated;
+    const availPieces = targetedPieces.filter((p) => p.status === 'Disponible').length;
+    const scansFromPieces = targetedPieces.reduce((acc, p) => acc + p.scans, 0);
     const scans = scansFromPieces + (SPECIES_EXTRA_SCANS.get(sp.id) ?? 0);
     return {
       id: sp.id,
@@ -841,13 +848,19 @@ function buildFullMetrics() {
       commonName: sp.commonName,
       series: sp.series,
       scans,
-      totalPieces: scoped.length,
+      totalPieces: targetedPieces.length,
       validatedPieces: valPieces,
       availablePieces: availPieces,
+      singleValidated,
+      singleTotal: singlePieces.length,
+      packValidated,
+      packTotal: packPieces.length,
     };
   });
 
-  const stockAlerts = speciesStats.filter((s) => s.availablePieces === 0);
+  const stockAlerts = speciesStats.filter(
+    (s) => s.totalPieces > 0 && s.availablePieces === 0
+  );
 
   const promoMonitor = pieces.filter((p) => p.lotCategory !== 'comercial');
   const promoValidated = promoMonitor.filter((p) => p.status === 'Validado').length;
@@ -876,7 +889,12 @@ function buildFullMetrics() {
     speciesStats,
     topScans: [...speciesStats].sort((a, b) => b.scans - a.scans).slice(0, 8),
     topValidated: [...speciesStats]
-      .sort((a, b) => b.validatedPieces - a.validatedPieces || Number(a.plateNumber) - Number(b.plateNumber))
+      .sort(
+        (a, b) =>
+          b.validatedPieces - a.validatedPieces ||
+          b.scans - a.scans ||
+          Number(a.plateNumber) - Number(b.plateNumber)
+      )
       .slice(0, 8),
     stockAlerts,
     collectors,
