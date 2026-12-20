@@ -18,6 +18,8 @@ export interface UserSighting {
   photoDataUrl?: string;
   soundSessionId?: string;
   synced?: boolean;
+  albumCode?: string;
+  explorerLabel?: string;
 }
 
 function escapeCsvCell(value: string | number): string {

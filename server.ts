@@ -17,6 +17,8 @@ import type {
   LotDefinition,
   NfcWorkshopSecurityConfig,
   OnlineSoundSessionRecord,
+  SoundSessionMoment,
+  SoundSessionSpeciesEntry,
   SpeciesCardData,
   SvgAvoidZone,
   SvgLayoutConfig,
@@ -46,6 +48,145 @@ function generateAlphanumericPin(length = 4): string {
 function generateAlbumCode(): string {
   const num = Math.floor(1000 + Math.random() * 9000);
   return `ANIDA-${num}`;
+}
+
+function validateExternalHttpsAudioUrl(
+  raw: unknown
+): { ok: true; url: string } | { ok: false; message: string } {
+  if (typeof raw !== 'string') {
+    return { ok: false, message: 'Debes indicar un enlace externo https:// válido.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) {
+    return { ok: false, message: 'El enlace externo está vacío o supera el largo máximo permitido.' };
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('data:') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('javascript:') ||
+    lower.startsWith('file:')
+  ) {
+    return {
+      ok: false,
+      message: 'No se permiten archivos locales, blob ni data URLs. Usa un enlace externo https://.',
+    };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return {
+        ok: false,
+        message: 'El enlace externo debe comenzar estrictamente con https://.',
+      };
+    }
+    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+      return { ok: false, message: 'El enlace externo no contiene un dominio válido.' };
+    }
+    if (parsed.username || parsed.password) {
+      return { ok: false, message: 'El enlace no debe incluir credenciales incrustadas.' };
+    }
+    return { ok: true, url: parsed.toString() };
+  } catch {
+    return {
+      ok: false,
+      message: 'El enlace externo no tiene un formato de URL https:// válido.',
+    };
+  }
+}
+
+function validateAdminSoundAudioUrl(
+  raw: unknown
+): { ok: true; url: string } | { ok: false; message: string } {
+  if (typeof raw !== 'string') {
+    return { ok: false, message: 'Debes subir un archivo .mp3 a R2 o indicar una URL válida.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) {
+    return { ok: false, message: 'URL de audio inválida.' };
+  }
+  if (trimmed.startsWith('/api?action=media&file=') && !trimmed.includes('..')) {
+    return { ok: true, url: trimmed };
+  }
+  return validateExternalHttpsAudioUrl(trimmed);
+}
+
+function sanitizeSoundSessionSpecies(raw: unknown): SoundSessionSpeciesEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SoundSessionSpeciesEntry[] = [];
+  for (const item of raw.slice(0, 34)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const commonName =
+      typeof obj.commonName === 'string' ? obj.commonName.trim().slice(0, 120) : '';
+    const scientificName =
+      typeof obj.scientificName === 'string' ? obj.scientificName.trim().slice(0, 140) : '';
+    if (!commonName && !scientificName) continue;
+    const key =
+      typeof obj.key === 'string' && obj.key.trim()
+        ? obj.key.trim().slice(0, 140)
+        : (scientificName || commonName).toLowerCase();
+    const rawConf = Number(obj.bestConfidence);
+    const bestConfidence = Number.isFinite(rawConf)
+      ? Math.max(1, Math.min(100, Math.round(rawConf)))
+      : 75;
+    const rawOcc =
+      obj.occurrencePct === null || obj.occurrencePct === undefined
+        ? null
+        : Number(obj.occurrencePct);
+    const occurrencePct =
+      rawOcc !== null && Number.isFinite(rawOcc)
+        ? Math.max(0, Math.min(100, Math.round(rawOcc)))
+        : null;
+    const colorHex =
+      typeof obj.colorHex === 'string' && /^#[0-9a-f]{3,8}$/i.test(obj.colorHex.trim())
+        ? obj.colorHex.trim()
+        : '#1b362d';
+    const rawMoments = Array.isArray(obj.moments) ? obj.moments : [];
+    const moments: SoundSessionMoment[] = [];
+    for (let idx = 0; idx < Math.min(rawMoments.length, 25); idx += 1) {
+      const m = rawMoments[idx];
+      if (!m || typeof m !== 'object') continue;
+      const mObj = m as Record<string, unknown>;
+      const ts = Number(mObj.timestampSec);
+      const timestampSec = Number.isFinite(ts) && ts >= 0 ? Math.round(ts * 10) / 10 : 0;
+      const mConf = Number(mObj.confidence);
+      const confidence = Number.isFinite(mConf)
+        ? Math.max(1, Math.min(100, Math.round(mConf)))
+        : bestConfidence;
+      const timeLabel =
+        typeof mObj.timeLabel === 'string' && mObj.timeLabel.trim()
+          ? mObj.timeLabel.trim().slice(0, 16)
+          : `${Math.floor(timestampSec / 60)}:${String(Math.floor(timestampSec % 60)).padStart(2, '0')}`;
+      moments.push({
+        id:
+          typeof mObj.id === 'string' && mObj.id.trim()
+            ? mObj.id.trim().slice(0, 64)
+            : `m-${idx + 1}`,
+        timestampSec,
+        timeLabel,
+        confidence,
+      });
+    }
+    out.push({
+      key,
+      commonName: commonName || scientificName,
+      scientificName: scientificName || commonName,
+      anidaSpeciesId:
+        typeof obj.anidaSpeciesId === 'string' && obj.anidaSpeciesId.trim()
+          ? obj.anidaSpeciesId.trim().slice(0, 40)
+          : null,
+      plateNumber:
+        typeof obj.plateNumber === 'string' && obj.plateNumber.trim()
+          ? obj.plateNumber.trim().slice(0, 16)
+          : null,
+      bestConfidence,
+      occurrencePct,
+      colorHex,
+      moments,
+    });
+  }
+  return out;
 }
 
 function sanitizeSvgLayout(rawLayout: Partial<SvgLayoutConfig> | undefined): SvgLayoutConfig {
@@ -98,7 +239,11 @@ function sanitizeSvgLayout(rawLayout: Partial<SvgLayoutConfig> | undefined): Svg
 }
 
 const CATALOG_SPECIES: SpeciesCardData[] = [...INITIAL_SPECIES, ...ARCHIVE_SPECIES_34]
-  .map((sp) => ({ ...sp }))
+  .map((sp) => {
+    const copy = { ...sp };
+    delete copy.unlockedByDefault;
+    return copy;
+  })
   .sort((a, b) => Number(a.plateNumber) - Number(b.plateNumber));
 
 const LOT_DEFINITIONS = new Map<string, LotDefinition>([
@@ -1294,6 +1439,9 @@ async function startServer() {
         lots: Array.from(LOT_DEFINITIONS.values()),
         contact: WORKSHOP_CONTACT,
         nfcSecurity: NFC_SECURITY_CONFIG,
+        soundSessions: Array.from(SOUND_SESSIONS.values()).sort((a, b) =>
+          b.recordedAt.localeCompare(a.recordedAt)
+        ),
         corridorLocalities: [
           'Ciruelos',
           'Pañul',
@@ -2478,6 +2626,110 @@ async function startServer() {
       return res.json({ ok: true, nfcSecurity: NFC_SECURITY_CONFIG });
     }
 
+    if (action === 'admin-save-sound-session') {
+      if (!isValidAdminRequest(req)) {
+        return res.status(403).json({ ok: false, message: 'Clave maestra requerida o inválida.' });
+      }
+      const audioCheck = validateAdminSoundAudioUrl(req.body?.audioUrl);
+      if (audioCheck.ok === false) {
+        return res.status(400).json({ ok: false, message: audioCheck.message });
+      }
+      const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : '';
+      const locality =
+        typeof req.body?.locality === 'string' ? req.body.locality.trim().slice(0, 80) : '';
+      const lat = Number(req.body?.lat);
+      const lng = Number(req.body?.lng);
+      if (
+        !title ||
+        !locality ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        return res.status(400).json({
+          ok: false,
+          message: 'Completa título, localidad y coordenadas válidas.',
+        });
+      }
+
+      let speciesEntries = sanitizeSoundSessionSpecies(req.body?.species);
+      if (speciesEntries.length === 0 && Array.isArray(req.body?.speciesIds)) {
+        const catalog = getEffectiveCatalog();
+        const idSet = new Set(
+          req.body.speciesIds
+            .map((item: unknown) => String(item ?? '').trim().toUpperCase())
+            .filter(Boolean)
+        );
+        const palette = ['#1b362d', '#7c4d1f', '#255264', '#693449', '#4a5a26', '#3d346b'];
+        speciesEntries = catalog
+          .filter((sp) => idSet.has(sp.id.toUpperCase()))
+          .slice(0, 34)
+          .map<SoundSessionSpeciesEntry>((sp, idx) => ({
+            key: sp.scientificName.toLowerCase(),
+            commonName: sp.commonName,
+            scientificName: sp.scientificName,
+            anidaSpeciesId: sp.id,
+            plateNumber: sp.plateNumber,
+            bestConfidence: 95,
+            occurrencePct: 100,
+            colorHex: palette[idx % palette.length],
+            moments: [],
+          }));
+      }
+
+      const nowIso = new Date().toISOString();
+      const rawId = typeof req.body?.id === 'string' && req.body.id.trim() ? req.body.id.trim() : '';
+      const id =
+        rawId && /^[A-Z0-9-]{4,48}$/i.test(rawId)
+          ? rawId
+          : `OFICIAL-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(3)}`;
+
+      const weekRaw = Number(req.body?.week);
+      const durRaw = Number(req.body?.durationSec);
+      const session: OnlineSoundSessionRecord = {
+        id,
+        title,
+        locality,
+        lat: Math.round(lat * 1_000_000) / 1_000_000,
+        lng: Math.round(lng * 1_000_000) / 1_000_000,
+        week: Number.isFinite(weekRaw) ? Math.min(52, Math.max(1, Math.round(weekRaw))) : 1,
+        durationSec: Number.isFinite(durRaw) ? Math.min(7200, Math.max(1, Math.round(durRaw))) : 15,
+        recordedAt:
+          typeof req.body?.recordedAt === 'string' && !Number.isNaN(Date.parse(req.body.recordedAt))
+            ? req.body.recordedAt
+            : nowIso,
+        authorLabel: 'Taller ANIDA (Oficial)',
+        audioUrl: audioCheck.url,
+        species: speciesEntries,
+        isOfficial: true,
+      };
+      SOUND_SESSIONS.set(session.id, session);
+      persistStore();
+      const soundSessions = Array.from(SOUND_SESSIONS.values()).sort((a, b) =>
+        b.recordedAt.localeCompare(a.recordedAt)
+      );
+      return res.status(201).json({ ok: true, session, soundSessions });
+    }
+
+    if (action === 'admin-delete-sound-session') {
+      if (!isValidAdminRequest(req)) {
+        return res.status(403).json({ ok: false, message: 'Clave maestra requerida o inválida.' });
+      }
+      const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+      if (!id) {
+        return res.status(400).json({ ok: false, message: 'ID de sesión requerido.' });
+      }
+      SOUND_SESSIONS.delete(id);
+      persistStore();
+      const soundSessions = Array.from(SOUND_SESSIONS.values()).sort((a, b) =>
+        b.recordedAt.localeCompare(a.recordedAt)
+      );
+      return res.json({ ok: true, soundSessions });
+    }
+
     if (action === 'admin-record-nfc-write') {
       if (!isValidAdminRequest(req)) {
         return res.status(403).json({ ok: false, message: 'Clave maestra requerida o inválida.' });
@@ -2732,7 +2984,78 @@ async function startServer() {
 
   app.post('/api/sightings', (req, res) => {
     try {
-      const body = req.body as Partial<SyncedSightingRecord>;
+      const rawBody = (req.body ?? {}) as Record<string, unknown>;
+      const isSoundSessionPayload =
+        rawBody?.kind === 'sound_session' ||
+        rawBody?.type === 'sound_session' ||
+        (typeof rawBody?.audioUrl === 'string' && !rawBody?.speciesId);
+
+      if (isSoundSessionPayload) {
+        const audioCheck = validateExternalHttpsAudioUrl(rawBody?.audioUrl);
+        if (audioCheck.ok === false) {
+          return res.status(400).json({ ok: false, message: audioCheck.message });
+        }
+        const title =
+          typeof rawBody?.title === 'string' ? rawBody.title.trim().slice(0, 120) : '';
+        const locality =
+          typeof rawBody?.locality === 'string' ? rawBody.locality.trim().slice(0, 80) : '';
+        const lat = Number(rawBody?.lat);
+        const lng = Number(rawBody?.lng);
+        if (
+          !title ||
+          !locality ||
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lng) ||
+          lat < -90 ||
+          lat > 90 ||
+          lng < -180 ||
+          lng > 180
+        ) {
+          return res.status(400).json({
+            ok: false,
+            message: 'Indica título, localidad y coordenadas válidas para publicar la sesión.',
+          });
+        }
+        const rawAlbumCode =
+          typeof rawBody?.albumCode === 'string'
+            ? rawBody.albumCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24)
+            : '';
+        const nowIso = new Date().toISOString();
+        const recordedAt =
+          typeof rawBody?.recordedAt === 'string' && !Number.isNaN(Date.parse(rawBody.recordedAt))
+            ? rawBody.recordedAt
+            : nowIso;
+        const rawId =
+          typeof rawBody?.id === 'string' && rawBody.id.trim() ? rawBody.id.trim() : '';
+        const id =
+          rawId && /^[A-Z0-9-]{4,48}$/i.test(rawId)
+            ? rawId
+            : `SND-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(3)}`;
+        const weekRaw = Number(rawBody?.week);
+        const durRaw = Number(rawBody?.durationSec);
+
+        const session: OnlineSoundSessionRecord = {
+          id,
+          title,
+          locality,
+          lat: Math.round(lat * 1_000_000) / 1_000_000,
+          lng: Math.round(lng * 1_000_000) / 1_000_000,
+          week: Number.isFinite(weekRaw) ? Math.min(52, Math.max(1, Math.round(weekRaw))) : 1,
+          durationSec: Number.isFinite(durRaw) ? Math.min(7200, Math.max(1, Math.round(durRaw))) : 12,
+          recordedAt,
+          authorLabel: rawAlbumCode ? `Explorador (${rawAlbumCode})` : 'Explorador Comunitario',
+          audioUrl: audioCheck.url,
+          species: sanitizeSoundSessionSpecies(rawBody?.species),
+          albumCode: rawAlbumCode || undefined,
+          isOfficial: false,
+        };
+        SOUND_SESSIONS.set(session.id, session);
+        LAST_SYNC_TIMESTAMP = nowIso;
+        persistStore();
+        return res.status(201).json({ ok: true, session });
+      }
+
+      const body = rawBody as Partial<SyncedSightingRecord>;
       const lat = Number(body?.lat);
       const lng = Number(body?.lng);
       const locality = typeof body?.locality === 'string' ? body.locality.trim().slice(0, 80) : '';
@@ -2904,8 +3227,11 @@ async function startServer() {
   });
 
   // ---------------------------------------------------------------------------
-  // Online BirdNET Sound Sessions Library & Shareable Audio+Markers Endpoints
+  // Visitor Sound Sessions are 100% local on the user's device (no server/R2 storage)
   // ---------------------------------------------------------------------------
+  const localOnlySoundSessionsMsg =
+    'Las grabaciones de visitantes funcionan 100% de forma local en cada dispositivo y no se almacenan en el servidor.';
+
   app.get('/api/sound-sessions', (_req, res) => {
     const sessions = Array.from(SOUND_SESSIONS.values()).sort((a, b) =>
       b.recordedAt.localeCompare(a.recordedAt)
@@ -2913,168 +3239,20 @@ async function startServer() {
     return res.json({ ok: true, sessions });
   });
 
-  app.get('/api/sound-sessions/:id', (req, res) => {
-    const id = String(req.params.id || '').trim();
-    if (!/^SND-[A-Z0-9-]+$/i.test(id) || !SOUND_SESSIONS.has(id)) {
-      return res.status(404).json({ ok: false, message: 'Sesión grabada no encontrada.' });
-    }
-    return res.json({ ok: true, session: SOUND_SESSIONS.get(id) });
+  app.get('/api/sound-sessions/:id', (_req, res) => {
+    return res.status(410).json({ ok: false, localOnly: true, message: localOnlySoundSessionsMsg });
   });
 
-  app.get('/api/sound-sessions/:id/audio', (req, res) => {
-    const id = String(req.params.id || '').trim();
-    if (!/^SND-[A-Z0-9-]+$/i.test(id) || !SOUND_SESSIONS.has(id)) {
-      return res.status(404).json({ ok: false, message: 'Audio no encontrado.' });
-    }
-    const mp3Path = path.join(SESSIONS_AUDIO_DIR, `${id}.mp3`);
-    const wavPath = path.join(SESSIONS_AUDIO_DIR, `${id}.wav`);
-    if (fs.existsSync(mp3Path)) {
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      return res.sendFile(mp3Path);
-    }
-    if (fs.existsSync(wavPath)) {
-      res.setHeader('Content-Type', 'audio/wav');
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      return res.sendFile(wavPath);
-    }
-    return res.status(404).json({ ok: false, message: 'Archivo de audio no disponible en disco.' });
+  app.get('/api/sound-sessions/:id/audio', (_req, res) => {
+    return res.status(410).json({ ok: false, localOnly: true, message: localOnlySoundSessionsMsg });
   });
 
-  app.post('/api/sound-sessions', (req, res) => {
-    try {
-      const body = req.body as Partial<{
-        title: string;
-        locality: string;
-        lat: number | null;
-        lng: number | null;
-        week: number;
-        durationSec: number;
-        authorLabel: string;
-        audioBase64: string;
-        audioMimeType: string;
-        species: OnlineSoundSessionRecord['species'];
-      }>;
-
-      const rawBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
-      if (!rawBase64) {
-        return res.status(400).json({ ok: false, message: 'Falta el audio de la sesión.' });
-      }
-      const cleanBase64 = rawBase64.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, '');
-      const audioBuffer = Buffer.from(cleanBase64, 'base64');
-      if (audioBuffer.byteLength < 64) {
-        return res.status(400).json({ ok: false, message: 'Archivo de audio vacío o inválido.' });
-      }
-
-      if (!fs.existsSync(SESSIONS_AUDIO_DIR)) {
-        fs.mkdirSync(SESSIONS_AUDIO_DIR, { recursive: true });
-      }
-
-      const isRiffWav =
-        audioBuffer.byteLength >= 12 &&
-        audioBuffer[0] === 0x52 &&
-        audioBuffer[1] === 0x49 &&
-        audioBuffer[2] === 0x46 &&
-        audioBuffer[3] === 0x46;
-      const isMp3 =
-        !isRiffWav &&
-        ((audioBuffer.byteLength >= 3 &&
-          audioBuffer[0] === 0x49 &&
-          audioBuffer[1] === 0x44 &&
-          audioBuffer[2] === 0x33) ||
-          (audioBuffer.byteLength >= 2 &&
-            audioBuffer[0] === 0xff &&
-            (audioBuffer[1] & 0xe0) === 0xe0) ||
-          String(body.audioMimeType || '').toLowerCase().includes('mpeg'));
-
-      const ext = isMp3 ? 'mp3' : 'wav';
-      const id = `SND-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(4)}`;
-      const audioPath = path.join(SESSIONS_AUDIO_DIR, `${id}.${ext}`);
-      fs.writeFileSync(audioPath, audioBuffer);
-
-      const locality =
-        typeof body.locality === 'string' && body.locality.trim()
-          ? body.locality.trim().slice(0, 80)
-          : 'Corredor O’Higgins';
-      const title =
-        typeof body.title === 'string' && body.title.trim()
-          ? body.title.trim().slice(0, 120)
-          : `Salida en ${locality}`;
-      const authorLabel =
-        typeof body.authorLabel === 'string' && body.authorLabel.trim()
-          ? body.authorLabel.trim().slice(0, 60)
-          : 'Naturalista de campo';
-
-      const sanitizedSpecies: OnlineSoundSessionRecord['species'] = Array.isArray(body.species)
-        ? body.species.slice(0, 40).map((sp) => ({
-            key: String(sp.key || '').slice(0, 120),
-            commonName: String(sp.commonName || 'Ave detectada').slice(0, 100),
-            scientificName: String(sp.scientificName || '').slice(0, 120),
-            anidaSpeciesId: sp.anidaSpeciesId ? String(sp.anidaSpeciesId).slice(0, 40) : null,
-            plateNumber: sp.plateNumber ? String(sp.plateNumber).slice(0, 16) : null,
-            bestConfidence: Math.max(1, Math.min(99, Math.round(Number(sp.bestConfidence) || 50))),
-            occurrencePct:
-              typeof sp.occurrencePct === 'number'
-                ? Math.max(0, Math.min(100, Math.round(sp.occurrencePct)))
-                : null,
-            colorHex: /^#[0-9A-Fa-f]{6}$/.test(String(sp.colorHex || ''))
-              ? String(sp.colorHex)
-              : '#c8a642',
-            moments: Array.isArray(sp.moments)
-              ? sp.moments.slice(0, 120).map((m, idx) => ({
-                  id: String(m.id || `m-${idx}`),
-                  timestampSec: Math.max(0, Number(m.timestampSec) || 0),
-                  timeLabel: String(m.timeLabel || '00:00').slice(0, 12),
-                  confidence: Math.max(1, Math.min(99, Math.round(Number(m.confidence) || 50))),
-                }))
-              : [],
-          }))
-        : [];
-
-      const record: OnlineSoundSessionRecord = {
-        id,
-        title,
-        locality,
-        lat: typeof body.lat === 'number' && Number.isFinite(body.lat) ? body.lat : null,
-        lng: typeof body.lng === 'number' && Number.isFinite(body.lng) ? body.lng : null,
-        week: Math.max(1, Math.min(48, Math.round(Number(body.week) || 1))),
-        durationSec: Math.max(0.5, Number(body.durationSec) || 3),
-        recordedAt: new Date().toISOString(),
-        authorLabel,
-        audioUrl: `/api/sound-sessions/${id}/audio`,
-        species: sanitizedSpecies,
-      };
-
-      SOUND_SESSIONS.set(id, record);
-      persistStore();
-
-      return res.status(201).json({ ok: true, session: record });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        message: err instanceof Error ? err.message : 'No se pudo guardar la sesión online.',
-      });
-    }
+  app.post('/api/sound-sessions', (_req, res) => {
+    return res.status(410).json({ ok: false, localOnly: true, message: localOnlySoundSessionsMsg });
   });
 
-  app.delete('/api/sound-sessions/:id', (req, res) => {
-    const id = String(req.params.id || '').trim();
-    if (!/^SND-[A-Z0-9-]+$/i.test(id) || !SOUND_SESSIONS.has(id)) {
-      return res.status(404).json({ ok: false, message: 'Sesión no encontrada.' });
-    }
-    SOUND_SESSIONS.delete(id);
-    for (const ext of ['mp3', 'wav']) {
-      const audioPath = path.join(SESSIONS_AUDIO_DIR, `${id}.${ext}`);
-      if (fs.existsSync(audioPath)) {
-        try {
-          fs.unlinkSync(audioPath);
-        } catch {
-          // Ignore file delete edge cases
-        }
-      }
-    }
-    persistStore();
-    return res.json({ ok: true, id });
+  app.delete('/api/sound-sessions/:id', (_req, res) => {
+    return res.status(410).json({ ok: false, localOnly: true, message: localOnlySoundSessionsMsg });
   });
 
   app.get('/api/birdnet-asset', async (req, res) => {

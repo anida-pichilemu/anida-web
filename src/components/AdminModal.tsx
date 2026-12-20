@@ -3,10 +3,13 @@ import QRCode from 'qrcode';
 import {
   AlertTriangle,
   ArrowLeft,
+  Award,
   BarChart3,
   BookOpen,
   Check,
   CheckSquare,
+  Clock,
+  Compass,
   Copy,
   Download,
   Edit3,
@@ -18,8 +21,10 @@ import {
   Loader2,
   Lock,
   LogOut,
+  MapPin,
   Maximize2,
   MessageCircle,
+  Mic,
   Pencil,
   Plus,
   Printer,
@@ -41,9 +46,11 @@ import {
 import type {
   AdminPieceRecord,
   CollectorRecord,
+  ExpeditionRulesConfig,
   LotCategory,
   LotDefinition,
   NfcWorkshopSecurityConfig,
+  OnlineSoundSessionRecord,
   SpeciesCardData,
   SvgAvoidZone,
   SvgLayoutConfig,
@@ -54,6 +61,7 @@ import { analyzeSvgInBrowser } from '../utils/svgLayoutAnalyzer';
 import { AnidaIsotipo } from './AnidaBrand';
 import { AdminContactMapTab } from './AdminContactMapTab';
 import { AdminNfcStudio } from './AdminNfcStudio';
+import { AdminOfficialSoundSessionsTab } from './AdminOfficialSoundSessionsTab';
 import {
   buildFrontPlateText,
   DEFAULT_SVG_LAYOUT,
@@ -78,6 +86,8 @@ interface AdminSummaryResponse {
   lots: LotDefinition[];
   contact: WorkshopContactConfig;
   nfcSecurity?: NfcWorkshopSecurityConfig;
+  expeditionRules?: ExpeditionRulesConfig;
+  soundSessions?: OnlineSoundSessionRecord[];
 }
 
 interface LotCategoryKpi {
@@ -126,6 +136,26 @@ interface AdminMetricsResponse {
   topValidated: SpeciesKpiRow[];
   stockAlerts: SpeciesKpiRow[];
   collectors: CollectorRecord[];
+  expeditionStats?: {
+    totalExpeditions: number;
+    completedExpeditions: number;
+    reptilesUnlockedCount: number;
+    avgElapsedDays: number;
+    medalsBreakdown: Record<string, number>;
+    byOriginCity: Record<string, number>;
+    byAgeRange: Record<string, number>;
+    byGroupMode: Record<string, number>;
+    testimonies: Array<{
+      albumCode: string;
+      name: string;
+      originCity: string;
+      ageRange: string;
+      groupMode: string;
+      medalAwarded: string;
+      completedAt?: string;
+      testimony: string;
+    }>;
+  };
   promoMonitor: {
     totalEmitted: number;
     activatedCount: number;
@@ -148,9 +178,36 @@ interface AdminMetricsResponse {
       lng: number;
       observedAt: string;
       explorerLabel?: string;
+      albumCode?: string;
     }>;
   };
 }
+
+const DEFAULT_ADMIN_EXPEDITION_RULES: ExpeditionRulesConfig = {
+  maxDays: 14,
+  silentReptilePlates: ['13', '14'],
+  candidateKeyPlates: ['34', '27', '19', '30', '17', '12', '26', '05'],
+  medals: [
+    {
+      id: 'fast',
+      maxDays: 3,
+      name: 'Medalla Oído de Halcón',
+      subtitle: 'Exploración Relámpago',
+    },
+    {
+      id: 'medium',
+      maxDays: 7,
+      name: 'Medalla Martín Pescador',
+      subtitle: 'Naturalista de Ruta',
+    },
+    {
+      id: 'slow',
+      maxDays: 14,
+      name: 'Medalla Guardián del Secano',
+      subtitle: 'Exploración Contemplativa',
+    },
+  ],
+};
 
 interface AdminModalProps {
   open: boolean;
@@ -162,7 +219,7 @@ interface AdminModalProps {
   onMarkSightingsSynced?: () => void;
 }
 
-type AdminTab = 'validar' | 'especie' | 'qr' | 'nfc' | 'metricas' | 'contacto';
+type AdminTab = 'validar' | 'especie' | 'qr' | 'nfc' | 'sesiones' | 'metricas' | 'contacto';
 type PieceStatusFilter = 'all' | 'Disponible' | 'Pendiente' | 'Validado';
 
 const SESSION_ADMIN_KEY = 'anida2_admin_key_v1';
@@ -339,6 +396,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     auth0Page: 4,
     readProtected: false,
   });
+  const [soundSessions, setSoundSessions] = useState<OnlineSoundSessionRecord[]>([]);
 
   // TAB 1: Validar Piezas state
   const [pieceStatusFilter, setPieceStatusFilter] = useState<PieceStatusFilter>('all');
@@ -434,11 +492,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [customLotName, setCustomLotName] = useState('');
   const [qrStatusMsg, setQrStatusMsg] = useState<string | null>(null);
 
-  // TAB 4: Métricas & Sync
+  // TAB 4: Métricas & Sync & Reglas de Expedición Bioacústica
   const [monitorCategoryFilter, setMonitorCategoryFilter] = useState<'all' | LotCategory>('all');
   const [collectorSearch, setCollectorSearch] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
+  const [expeditionRules, setExpeditionRules] = useState<ExpeditionRulesConfig>(
+    DEFAULT_ADMIN_EXPEDITION_RULES
+  );
+  const [savingExpeditionRules, setSavingExpeditionRules] = useState(false);
+  const [expeditionRulesBanner, setExpeditionRulesBanner] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   const clearAdminSession = useCallback(() => {
     setAdminKey('');
@@ -495,6 +561,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           setLots(sum.lots ?? []);
           if (sum.contact) setWorkshopContact(sum.contact);
           if (sum.nfcSecurity) setNfcSecurity(sum.nfcSecurity);
+          if (sum.expeditionRules) setExpeditionRules(sum.expeditionRules);
+          if (Array.isArray(sum.soundSessions)) setSoundSessions(sum.soundSessions);
         }
 
         if (catRes.ok) {
@@ -635,6 +703,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         c.name.toLowerCase().includes(q) ||
         (c.email ?? '').toLowerCase().includes(q) ||
         (c.whatsapp ?? '').toLowerCase().includes(q) ||
+        (c.originCity ?? '').toLowerCase().includes(q) ||
+        (c.ageRange ?? '').toLowerCase().includes(q) ||
+        (c.groupMode ?? '').toLowerCase().includes(q) ||
+        (c.medalAwarded ?? '').toLowerCase().includes(q) ||
+        (c.testimony ?? '').toLowerCase().includes(q) ||
         c.speciesNames.some((s) => s.toLowerCase().includes(q))
     );
   }, [metrics, collectorSearch]);
@@ -1440,7 +1513,24 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   const handleExportCollectorsCsv = () => {
     if (!metrics) return;
-    const header = ['codigo_album', 'nombre', 'correo', 'whatsapp', 'piezas_validadas', 'lote_origen', 'retorno_comercial', 'especies'];
+    const header = [
+      'codigo_album',
+      'nombre',
+      'correo',
+      'whatsapp',
+      'piezas_validadas',
+      'lote_origen',
+      'retorno_comercial',
+      'comuna_procedencia',
+      'rango_etario',
+      'modalidad',
+      'dias_demorados',
+      'medalla_obtenida',
+      'reptiles_desbloqueados',
+      'testimonio',
+      'laminas_bioacusticas',
+      'especies',
+    ];
     const rows = metrics.collectors.map((c) =>
       [
         c.albumCode,
@@ -1450,12 +1540,88 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         c.piecesValidated,
         LOT_CATEGORY_META[c.firstOriginCategory]?.label ?? c.firstOriginCategory,
         c.subsequentCommercialCount,
+        c.originCity ?? '',
+        c.ageRange ?? '',
+        c.groupMode ?? '',
+        typeof c.elapsedDays === 'number' ? String(c.elapsedDays) : '',
+        c.medalAwarded ?? '',
+        c.reptilesUnlocked ? 'Desbloqueados (34/34)' : 'Pendientes',
+        c.testimony ?? '',
+        (c.bioPlates ?? []).join(' | '),
         c.speciesNames.join(' | '),
       ]
         .map(escapeCsv)
         .join(',')
     );
     downloadTextFile('ANIDA-coleccionistas.csv', `\uFEFF${[header.join(','), ...rows].join('\r\n')}`, 'text/csv;charset=utf-8');
+  };
+
+  const handleToggleCandidateKeyPlate = (plateNumber: string) => {
+    const normalized = plateNumber.padStart(2, '0');
+    setExpeditionRulesBanner(null);
+    setExpeditionRules((prev) => {
+      const exists = prev.candidateKeyPlates.includes(normalized);
+      const nextPlates = exists
+        ? prev.candidateKeyPlates.filter((p) => p !== normalized)
+        : [...prev.candidateKeyPlates, normalized];
+      return { ...prev, candidateKeyPlates: nextPlates };
+    });
+  };
+
+  const handleUpdateMedalRule = (
+    index: number,
+    patch: Partial<{ maxDays: number; name: string; subtitle: string }>
+  ) => {
+    setExpeditionRulesBanner(null);
+    setExpeditionRules((prev) => ({
+      ...prev,
+      medals: prev.medals.map((m, idx) => (idx === index ? { ...m, ...patch } : m)),
+    }));
+  };
+
+  const handleSaveExpeditionRules = async () => {
+    setSavingExpeditionRules(true);
+    setExpeditionRulesBanner(null);
+    try {
+      const res = await fetch('/api?action=admin-save-expedition-rules', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-key': adminKey,
+        },
+        body: JSON.stringify(expeditionRules),
+      });
+      if (res.status === 403) {
+        clearAdminSession();
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        expeditionRules?: ExpeditionRulesConfig;
+      };
+      if (!res.ok || !data.ok) {
+        setExpeditionRulesBanner({
+          ok: false,
+          text: data.message || 'No se pudieron guardar las reglas de expedición.',
+        });
+        return;
+      }
+      if (data.expeditionRules) {
+        setExpeditionRules(data.expeditionRules);
+      }
+      setExpeditionRulesBanner({
+        ok: true,
+        text: 'Reglas de expedición, aves llave y medallas guardadas en D1.',
+      });
+    } catch {
+      setExpeditionRulesBanner({
+        ok: false,
+        text: 'Error de red al guardar reglas de expedición.',
+      });
+    } finally {
+      setSavingExpeditionRules(false);
+    }
   };
 
   const handleExportLotTokensCsv = () => {
@@ -1671,6 +1837,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               { id: 'especie' as AdminTab, label: 'Agregar / Editar Especie', icon: Edit3 },
               { id: 'qr' as AdminTab, label: 'Crear Códigos QR', icon: QrCode },
               { id: 'nfc' as AdminTab, label: 'NFC / NTAG215', icon: Radio },
+              {
+                id: 'sesiones' as AdminTab,
+                label: 'Sesiones Sonoras',
+                icon: Mic,
+                count: soundSessions.length,
+              },
               { id: 'metricas' as AdminTab, label: 'Métricas', icon: BarChart3 },
               { id: 'contacto' as AdminTab, label: 'Contacto y Mapa', icon: Settings },
             ].map((tab) => {
@@ -1682,7 +1854,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   type="button"
                   onClick={() => {
                     setActiveTab(tab.id);
-                    if (tab.id === 'metricas' || tab.id === 'validar') {
+                    if (tab.id === 'metricas' || tab.id === 'validar' || tab.id === 'sesiones') {
                       void loadAdminWorkspace(adminKey);
                     }
                   }}
@@ -4103,16 +4275,204 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     )}
                   </div>
 
-                  {/* Collector Directory with live search */}
+                  {/* Bioacoustic Expedition Rules, Key Birds & Medals Config */}
+                  <div className="rounded-2xl border border-[#c8a642]/70 bg-[#fffdf9] p-4 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h4 className="flex items-center gap-1.5 font-serif-editorial text-lg font-bold text-[#1b362d]">
+                          <Compass className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
+                          <span>Reglas de Expedición, Aves Llave y Medallas</span>
+                        </h4>
+                        <p className="text-[11px] text-[#1b362d]/70">
+                          Configura el plazo máximo de expedición, qué especies integran la bolsa de Aves Llave (abren bloques de 8 láminas) y las 3 medallas de cierre de Ciencia Ciudadana.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveExpeditionRules()}
+                        disabled={savingExpeditionRules}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1b362d] px-4 py-2 text-xs font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-60"
+                      >
+                        {savingExpeditionRules ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#c8a642]" aria-hidden="true" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5 text-[#c8a642]" aria-hidden="true" />
+                        )}
+                        <span>{savingExpeditionRules ? 'Guardando...' : 'Guardar Reglas'}</span>
+                      </button>
+                    </div>
+
+                    {expeditionRulesBanner && (
+                      <div
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                          expeditionRulesBanner.ok
+                            ? 'border-[#155724]/30 bg-[#dcfce7]/60 text-[#155724]'
+                            : 'border-[#9f2d2d]/30 bg-[#f9ecec] text-[#9f2d2d]'
+                        }`}
+                      >
+                        {expeditionRulesBanner.text}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                      {/* Max Days + Medals */}
+                      <div className="space-y-3 lg:col-span-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-3">
+                          <label
+                            htmlFor="expedition-max-days"
+                            className="flex items-center gap-1.5 text-xs font-bold text-[#1b362d]"
+                          >
+                            <Clock className="h-3.5 w-3.5 text-[#8c5a3c]" aria-hidden="true" />
+                            <span>Plazo máximo de expedición (días)</span>
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              id="expedition-max-days"
+                              type="number"
+                              min={1}
+                              max={365}
+                              value={expeditionRules.maxDays}
+                              onChange={(e) => {
+                                const val = Math.max(1, Math.min(365, Number(e.target.value) || 14));
+                                setExpeditionRulesBanner(null);
+                                setExpeditionRules((prev) => ({ ...prev, maxDays: val }));
+                              }}
+                              className="min-h-[34px] w-20 rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-2.5 text-center text-xs font-bold tabular-nums text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                            />
+                            <span className="text-[11px] text-[#1b362d]/65">
+                              Reptiles silenciosos: {expeditionRules.silentReptilePlates.join(', ')}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-[#8c5a3c]">
+                            <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>3 Medallas por Tiempo de Exploración</span>
+                          </p>
+                          {expeditionRules.medals.map((medal, idx) => (
+                            <div
+                              key={medal.id || idx}
+                              className="grid grid-cols-1 gap-2 rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/40 p-2.5 sm:grid-cols-12"
+                            >
+                              <div className="sm:col-span-5">
+                                <label className="block text-[10px] font-semibold text-[#1b362d]/65">
+                                  Nombre Medalla {idx + 1}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={medal.name}
+                                  onChange={(e) =>
+                                    handleUpdateMedalRule(idx, { name: e.target.value })
+                                  }
+                                  className="mt-0.5 min-h-[32px] w-full rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-2.5 text-xs font-semibold text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                                />
+                              </div>
+                              <div className="sm:col-span-4">
+                                <label className="block text-[10px] font-semibold text-[#1b362d]/65">
+                                  Subtítulo
+                                </label>
+                                <input
+                                  type="text"
+                                  value={medal.subtitle}
+                                  onChange={(e) =>
+                                    handleUpdateMedalRule(idx, { subtitle: e.target.value })
+                                  }
+                                  className="mt-0.5 min-h-[32px] w-full rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-2.5 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                                />
+                              </div>
+                              <div className="sm:col-span-3">
+                                <label className="block text-[10px] font-semibold text-[#1b362d]/65">
+                                  Límite (días)
+                                </label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={365}
+                                  value={medal.maxDays}
+                                  onChange={(e) =>
+                                    handleUpdateMedalRule(idx, {
+                                      maxDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)),
+                                    })
+                                  }
+                                  className="mt-0.5 min-h-[32px] w-full rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-2 text-center text-xs font-bold tabular-nums text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Candidate Key Birds Grid */}
+                      <div className="space-y-2 lg:col-span-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold tracking-wider uppercase text-[#1b362d]">
+                            Aves Llave Candidatas ({expeditionRules.candidateKeyPlates.length} seleccionadas)
+                          </p>
+                          <span className="text-[10px] text-[#8c5a3c]">
+                            Mínimo recomendado: 4 especies (1 por bloque de 8)
+                          </span>
+                        </div>
+                        <div className="grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/35 p-2.5 sm:grid-cols-2">
+                          {[...catalog]
+                            .sort((a, b) => Number(a.plateNumber) - Number(b.plateNumber))
+                            .map((sp) => {
+                              const plate = sp.plateNumber.padStart(2, '0');
+                              const isSilent = expeditionRules.silentReptilePlates.includes(plate);
+                              const isSelected = expeditionRules.candidateKeyPlates.includes(plate);
+                              return (
+                                <label
+                                  key={sp.id}
+                                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
+                                    isSilent
+                                      ? 'cursor-not-allowed border-[#e2dac8]/60 bg-[#e2dac8]/25 text-[#1b362d]/45'
+                                      : isSelected
+                                        ? 'cursor-pointer border-[#c8a642] bg-[#f8efd4]/70 font-semibold text-[#1b362d]'
+                                        : 'cursor-pointer border-[#e2dac8] bg-[#fffdf9] text-[#1b362d]/80 hover:border-[#c8a642]/60'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    disabled={isSilent}
+                                    checked={!isSilent && isSelected}
+                                    onChange={() => handleToggleCandidateKeyPlate(plate)}
+                                    className="h-3.5 w-3.5 accent-[#1b362d]"
+                                  />
+                                  <span className="font-mono text-[10px] text-[#8c5a3c]">{plate}</span>
+                                  <span className="truncate">{sp.commonName}</span>
+                                  {isSilent && (
+                                    <span className="ml-auto shrink-0 text-[9px] font-bold uppercase text-[#8c5a3c]">
+                                      Silenciosa
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Collector Directory & Citizen Science Results */}
                   <div className="rounded-xl border border-[#e2dac8] bg-[#fffdf9] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#1b362d]">
-                        <Users className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
-                        <span>
-                          Directorio de Coleccionistas Activos ({filteredCollectors.length}/
-                          {metrics.collectors.length})
-                        </span>
-                      </h4>
+                      <div>
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#1b362d]">
+                          <Users className="h-4 w-4 text-[#8c5a3c]" aria-hidden="true" />
+                          <span>
+                            Directorio de Coleccionistas Activos y Ciencia Ciudadana ({filteredCollectors.length}/
+                            {metrics.collectors.length})
+                          </span>
+                        </h4>
+                        {metrics.expeditionStats && (
+                          <p className="mt-1 text-[11px] tabular-nums text-[#1b362d]/70">
+                            Expediciones bioacústicas: <strong>{metrics.expeditionStats.totalExpeditions}</strong> ·{' '}
+                            Cierres completados (32/34): <strong>{metrics.expeditionStats.completedExpeditions}</strong> ·{' '}
+                            Reptiles desbloqueados (34/34): <strong>{metrics.expeditionStats.reptilesUnlockedCount}</strong> ·{' '}
+                            Tiempo prom.: <strong>{metrics.expeditionStats.avgElapsedDays} días</strong>
+                          </p>
+                        )}
+                      </div>
                       <div className="relative w-full max-w-xs">
                         <Search
                           className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#1b362d]/45"
@@ -4122,7 +4482,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           type="search"
                           value={collectorSearch}
                           onChange={(e) => setCollectorSearch(e.target.value)}
-                          placeholder="Buscar nombre, álbum ANIDA-XXXX, WhatsApp..."
+                          placeholder="Buscar nombre, ANIDA-XXXX, comuna, medalla..."
                           className="min-h-[34px] w-full rounded-lg border border-[#e2dac8] bg-[#f7f4eb]/45 py-1 pr-3 pl-8 text-xs text-[#1b362d] focus:border-[#c8a642] focus:outline-none"
                         />
                       </div>
@@ -4135,9 +4495,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <tr>
                               <th className="py-2 pr-3">Código</th>
                               <th className="py-2 pr-3">Nombre</th>
-                              <th className="py-2 pr-3">Correo</th>
-                              <th className="py-2 pr-3">WhatsApp</th>
-                              <th className="py-2 pr-3">Piezas</th>
+                              <th className="py-2 pr-3">Correo / WhatsApp</th>
+                              <th className="py-2 pr-3">Comuna / Perfil</th>
+                              <th className="py-2 pr-3">Medalla y Días</th>
+                              <th className="py-2 pr-3">Reptiles (13-14)</th>
+                              <th className="py-2 pr-3">Testimonio</th>
+                              <th className="py-2 pr-3">Piezas / Bio</th>
                               <th className="py-2 pr-3">Especies</th>
                               <th className="py-2 text-right">Acciones</th>
                             </tr>
@@ -4147,8 +4510,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               const isExpandedList = expandedSpeciesCollectorCode === c.albumCode;
                               const isFullPass = c.speciesNames.length >= 10;
                               const cleanPhone = (c.whatsapp || '').replace(/[^0-9]/g, '');
+                              const bioCount = c.bioPlates?.length ?? 0;
                               return (
-                                <tr key={c.albumCode}>
+                                <tr key={c.albumCode} className="align-top">
                                   <td className="py-2.5 pr-3 font-mono font-bold text-[#8c5a3c] whitespace-nowrap">
                                     {c.albumCode}
                                   </td>
@@ -4156,27 +4520,85 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                     {c.name}
                                   </td>
                                   <td className="py-2.5 pr-3 text-[#1b362d]/75">
-                                    {c.email || '—'}
+                                    <div className="text-[11px]">{c.email || '—'}</div>
+                                    <div className="mt-1 font-mono text-[11px] font-medium text-[#23495d] whitespace-nowrap">
+                                      {cleanPhone ? (
+                                        <a
+                                          href={`https://wa.me/${cleanPhone}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          title={`Enviar WhatsApp a ${c.name}`}
+                                          className="inline-flex items-center gap-1 rounded-md border border-[#155724]/25 bg-[#dcfce7]/55 px-2 py-0.5 text-[11px] font-semibold text-[#155724] hover:bg-[#dcfce7]"
+                                        >
+                                          <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                                          <span>{c.whatsapp}</span>
+                                        </a>
+                                      ) : (
+                                        '—'
+                                      )}
+                                    </div>
                                   </td>
-                                  <td className="py-2.5 pr-3 font-mono text-[11px] font-medium text-[#23495d] whitespace-nowrap">
-                                    {cleanPhone ? (
-                                      <a
-                                        href={`https://wa.me/${cleanPhone}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title={`Enviar WhatsApp a ${c.name}`}
-                                        className="inline-flex items-center gap-1 rounded-md border border-[#155724]/25 bg-[#dcfce7]/55 px-2 py-1 text-[11px] font-semibold text-[#155724] hover:bg-[#dcfce7]"
-                                      >
-                                        <MessageCircle className="h-3 w-3" aria-hidden="true" />
-                                        <span>{c.whatsapp}</span>
-                                      </a>
+                                  <td className="py-2.5 pr-3 text-[11px] text-[#1b362d]/80">
+                                    <div className="font-semibold text-[#1b362d]">
+                                      {c.originCity || '—'}
+                                    </div>
+                                    {(c.ageRange || c.groupMode) && (
+                                      <div className="mt-0.5 text-[10px] text-[#1b362d]/65">
+                                        {[c.ageRange, c.groupMode].filter(Boolean).join(' · ')}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 pr-3 text-[11px] text-[#1b362d]">
+                                    {c.medalAwarded ? (
+                                      <div>
+                                        <span className="inline-flex items-center gap-1 rounded-md border border-[#c8a642]/60 bg-[#f8efd4] px-2 py-0.5 text-[10px] font-bold text-[#7a5812]">
+                                          <Award className="h-3 w-3" aria-hidden="true" />
+                                          <span>{c.medalAwarded}</span>
+                                        </span>
+                                        {typeof c.elapsedDays === 'number' && (
+                                          <div className="mt-0.5 text-[10px] tabular-nums text-[#1b362d]/65">
+                                            {c.elapsedDays} {c.elapsedDays === 1 ? 'día' : 'días'}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : typeof c.elapsedDays === 'number' ? (
+                                      <span className="tabular-nums text-[#1b362d]/70">
+                                        {c.elapsedDays} d
+                                      </span>
                                     ) : (
-                                      '—'
+                                      <span className="text-[#1b362d]/45">—</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 pr-3 whitespace-nowrap">
+                                    {c.reptilesUnlocked ? (
+                                      <span className="inline-flex items-center rounded-md border border-[#155724]/30 bg-[#dcfce7]/60 px-2 py-0.5 text-[10px] font-bold text-[#155724]">
+                                        Desbloqueados (34/34)
+                                      </span>
+                                    ) : bioCount > 0 ? (
+                                      <span className="inline-flex items-center rounded-md border border-[#e2dac8] bg-[#f7f4eb] px-2 py-0.5 text-[10px] font-semibold text-[#1b362d]/70">
+                                        En ruta ({bioCount}/32)
+                                      </span>
+                                    ) : (
+                                      <span className="text-[11px] text-[#1b362d]/45">—</span>
+                                    )}
+                                  </td>
+                                  <td className="max-w-[220px] py-2.5 pr-3 text-[11px] text-[#1b362d]/80">
+                                    {c.testimony ? (
+                                      <p className="line-clamp-3 italic leading-relaxed" title={c.testimony}>
+                                        “{c.testimony}”
+                                      </p>
+                                    ) : (
+                                      <span className="text-[#1b362d]/45">—</span>
                                     )}
                                   </td>
                                   <td className="py-2.5 pr-3 text-[#1b362d]">
                                     <div className="font-bold tabular-nums whitespace-nowrap">
                                       {c.piecesValidated} val.
+                                      {bioCount > 0 && (
+                                        <span className="ml-1 font-semibold text-[10px] text-[#23495d]">
+                                          · {bioCount} bio
+                                        </span>
+                                      )}
                                     </div>
                                     {(() => {
                                       const linkedCodes = pieces
@@ -4244,7 +4666,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     ) : (
                       <p className="mt-2.5 text-xs text-[#1b362d]/65">
                         {metrics.collectors.length === 0
-                          ? 'Los coleccionistas aparecerán aquí cuando validen una pieza registrando su álbum ANIDA-XXXX.'
+                          ? 'Los coleccionistas aparecerán aquí cuando validen una pieza o registren un hallazgo bioacústico.'
                           : 'Ningún coleccionista coincide con el filtro ingresado.'}
                       </p>
                     )}
@@ -4375,6 +4797,76 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     </div>
                   </div>
 
+                  {/* Georeferenced Sightings Summary with albumCode */}
+                  <div className="rounded-xl border border-[#e2dac8] bg-[#fffdf9] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="flex items-center gap-1.5 text-xs font-bold text-[#1b362d]">
+                        <MapPin className="h-4 w-4 text-[#23495d]" aria-hidden="true" />
+                        <span>
+                          Resumen de Avistamientos Georreferenciados ({metrics.sightings.totalSynced})
+                        </span>
+                      </h4>
+                      {Object.keys(metrics.sightings.byLocality ?? {}).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {Object.entries(metrics.sightings.byLocality).map(([loc, count]) => (
+                            <span
+                              key={loc}
+                              className="rounded-md border border-[#e2dac8] bg-[#f7f4eb] px-2 py-0.5 text-[10px] font-semibold text-[#1b362d]"
+                            >
+                              {loc}: {count}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {metrics.sightings.sightings.length > 0 ? (
+                      <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-[#e2dac8]/70">
+                        <table className="w-full text-left text-xs">
+                          <thead className="sticky top-0 bg-[#f7f4eb] text-[10px] font-bold uppercase text-[#1b362d]/80">
+                            <tr>
+                              <th className="px-3 py-2">Álbum</th>
+                              <th className="px-3 py-2">Especie</th>
+                              <th className="px-3 py-2">Localidad</th>
+                              <th className="px-3 py-2">Coordenadas</th>
+                              <th className="px-3 py-2">Explorador</th>
+                              <th className="px-3 py-2 text-right">Fecha</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#e2dac8]/60">
+                            {metrics.sightings.sightings.slice(0, 60).map((s) => (
+                              <tr key={s.id} className="hover:bg-[#f7f4eb]/40">
+                                <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#8c5a3c] whitespace-nowrap">
+                                  {s.albumCode || 'Sin álbum'}
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-[#1b362d]">
+                                  <span className="font-mono text-[10px] text-[#8c5a3c]">
+                                    {s.plateNumber}
+                                  </span>{' '}
+                                  · {s.commonName}
+                                </td>
+                                <td className="px-3 py-2 text-[#1b362d]/80">{s.locality || '—'}</td>
+                                <td className="px-3 py-2 font-mono text-[10px] tabular-nums text-[#23495d] whitespace-nowrap">
+                                  {Number(s.lat).toFixed(4)}, {Number(s.lng).toFixed(4)}
+                                </td>
+                                <td className="px-3 py-2 text-[11px] text-[#1b362d]/75">
+                                  {s.explorerLabel || '—'}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono text-[10px] tabular-nums text-[#1b362d]/65 whitespace-nowrap">
+                                  {s.observedAt ? s.observedAt.slice(0, 10) : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs text-[#1b362d]/65">
+                        Aún no hay avistamientos georreferenciados sincronizados en D1.
+                      </p>
+                    )}
+                  </div>
+
                   {/* Cloud Sync Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e2dac8] bg-[#fffdf9] p-4">
                     <div>
@@ -4450,6 +4942,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       prev.map((p) => (p.code === updated.code ? updated : p))
                     )
                   }
+                  onAuthExpired={clearAdminSession}
+                />
+              )}
+
+              {/* ================= TAB 7: SESIONES SONORAS OFICIALES (R2 + D1) ================= */}
+              {activeTab === 'sesiones' && (
+                <AdminOfficialSoundSessionsTab
+                  adminKey={adminKey}
+                  catalog={catalog}
+                  sessions={soundSessions}
+                  onSessionsChanged={(next) => setSoundSessions(next)}
                   onAuthExpired={clearAdminSession}
                 />
               )}

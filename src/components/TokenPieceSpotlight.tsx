@@ -84,8 +84,7 @@ export const TokenPieceSpotlight: React.FC<TokenPieceSpotlightProps> = ({
     Boolean(inspectData.ownerAlbumCode) &&
     inspectData.ownerAlbumCode !== savedAlbumCode;
 
-  const showUnlockedPlate =
-    isOwnedByVisitor || Boolean(species.unlockedByDefault) || isUnlockedLocally;
+  const showUnlockedPlate = isOwnedByVisitor || isUnlockedLocally;
 
   const isTimeExpired = typeof remainingSeconds === 'number' && remainingSeconds <= 0;
 

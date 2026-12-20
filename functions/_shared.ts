@@ -3,15 +3,22 @@ import { INITIAL_SPECIES } from '../src/data/initialSpecies';
 import type {
   AdminPieceRecord,
   CollectorRecord,
+  ExpeditionMapConfig,
+  ExpeditionMedalRule,
+  ExpeditionRulesConfig,
   LotCategory,
   LotDefinition,
   NfcWorkshopSecurityConfig,
   OnlineSoundSessionRecord,
+  SoundSessionMoment,
+  SoundSessionSpeciesEntry,
   SpeciesCardData,
   SvgAvoidZone,
   SvgLayoutConfig,
   WorkshopContactConfig,
 } from '../src/types/species';
+
+export type { OnlineSoundSessionRecord, SoundSessionMoment, SoundSessionSpeciesEntry };
 
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
@@ -90,6 +97,7 @@ export interface SyncedSightingRecord {
   soundSessionId?: string;
   syncedAt: string;
   explorerLabel?: string;
+  albumCode?: string;
 }
 
 export const LOT_CATEGORY_LABELS: Record<LotCategory, string> = {
@@ -111,7 +119,11 @@ export const CORRIDOR_LOCALITIES = [
 ];
 
 export const BASE_CATALOG_SPECIES: SpeciesCardData[] = [...INITIAL_SPECIES, ...ARCHIVE_SPECIES_34]
-  .map((sp) => ({ ...sp }))
+  .map((sp) => {
+    const copy = { ...sp };
+    delete copy.unlockedByDefault;
+    return copy;
+  })
   .sort((a, b) => Number(a.plateNumber) - Number(b.plateNumber));
 
 export const DEFAULT_CONTACT: WorkshopContactConfig = {
@@ -128,6 +140,32 @@ export const DEFAULT_NFC_SECURITY: NfcWorkshopSecurityConfig = {
   packHex: '414E',
   auth0Page: 4,
   readProtected: false,
+};
+
+export const DEFAULT_EXPEDITION_RULES: ExpeditionRulesConfig = {
+  maxDays: 14,
+  silentReptilePlates: ['13', '14'],
+  candidateKeyPlates: ['34', '27', '19', '30', '17', '12', '26', '05'],
+  medals: [
+    {
+      id: 'fast',
+      maxDays: 3,
+      name: 'Medalla Oído de Halcón',
+      subtitle: 'Exploración Relámpago',
+    },
+    {
+      id: 'medium',
+      maxDays: 7,
+      name: 'Medalla Martín Pescador',
+      subtitle: 'Naturalista de Ruta',
+    },
+    {
+      id: 'slow',
+      maxDays: 14,
+      name: 'Medalla Guardián del Secano',
+      subtitle: 'Exploración Contemplativa',
+    },
+  ],
 };
 
 const DEFAULT_CREATED_AT = '2026-04-01T12:00:00.000Z';
@@ -445,6 +483,192 @@ export function clampFloat(val: unknown, min: number, max: number, fallback: num
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
 }
 
+export function normalizePlateNumber(raw: unknown): string {
+  const clean = String(raw ?? '').trim();
+  if (!clean) return '';
+  if (/^\d+$/.test(clean)) return clean.padStart(2, '0');
+  return clean.toUpperCase();
+}
+
+export function shuffleFisherYates<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function sanitizeExpeditionRules(
+  raw: Partial<ExpeditionRulesConfig> | undefined,
+  fallback: ExpeditionRulesConfig = DEFAULT_EXPEDITION_RULES
+): ExpeditionRulesConfig {
+  const maxDays = clampNum(raw?.maxDays, 1, 365, fallback.maxDays);
+
+  const silentRaw = Array.isArray(raw?.silentReptilePlates)
+    ? raw.silentReptilePlates.map(normalizePlateNumber).filter(Boolean)
+    : fallback.silentReptilePlates;
+  const silentReptilePlates = Array.from(
+    new Set(silentRaw.length > 0 ? silentRaw : DEFAULT_EXPEDITION_RULES.silentReptilePlates)
+  );
+  const silentSet = new Set(silentReptilePlates);
+
+  const candRaw = Array.isArray(raw?.candidateKeyPlates)
+    ? raw.candidateKeyPlates
+        .map(normalizePlateNumber)
+        .filter((p) => Boolean(p) && !silentSet.has(p))
+    : fallback.candidateKeyPlates.filter((p) => !silentSet.has(p));
+  const candidateKeyPlates = Array.from(
+    new Set(
+      candRaw.length >= 4
+        ? candRaw
+        : DEFAULT_EXPEDITION_RULES.candidateKeyPlates.filter((p) => !silentSet.has(p))
+    )
+  );
+
+  const rawMedals = Array.isArray(raw?.medals) ? raw.medals : fallback.medals;
+  const sanitizedMedals: ExpeditionMedalRule[] = rawMedals
+    .map((m, idx) => {
+      const def = fallback.medals[idx] ?? DEFAULT_EXPEDITION_RULES.medals[idx];
+      const id =
+        typeof m?.id === 'string' && m.id.trim()
+          ? m.id.trim().slice(0, 32)
+          : def?.id || `tier-${idx + 1}`;
+      const name =
+        typeof m?.name === 'string' && m.name.trim()
+          ? m.name.trim().slice(0, 80)
+          : def?.name || `Medalla Nivel ${idx + 1}`;
+      const subtitle =
+        typeof m?.subtitle === 'string' && m.subtitle.trim()
+          ? m.subtitle.trim().slice(0, 80)
+          : def?.subtitle || 'Expedición Bioacústica';
+      return {
+        id,
+        maxDays: clampNum(m?.maxDays, 1, 365, def?.maxDays ?? maxDays),
+        name,
+        subtitle,
+      };
+    })
+    .filter((m) => Boolean(m.name));
+
+  const medals =
+    sanitizedMedals.length > 0
+      ? sanitizedMedals.sort((a, b) => a.maxDays - b.maxDays)
+      : [...DEFAULT_EXPEDITION_RULES.medals];
+
+  return {
+    maxDays,
+    silentReptilePlates,
+    candidateKeyPlates,
+    medals,
+  };
+}
+
+export function generateExpeditionMap(
+  catalog: SpeciesCardData[],
+  rules: ExpeditionRulesConfig = DEFAULT_EXPEDITION_RULES
+): ExpeditionMapConfig {
+  const silentSet = new Set(rules.silentReptilePlates.map(normalizePlateNumber));
+  const nonSilentPlates = catalog
+    .map((sp) => normalizePlateNumber(sp.plateNumber))
+    .filter((p) => Boolean(p) && !silentSet.has(p));
+
+  const validCandidates = shuffleFisherYates(
+    Array.from(
+      new Set(
+        rules.candidateKeyPlates
+          .map(normalizePlateNumber)
+          .filter((p) => nonSilentPlates.includes(p))
+      )
+    )
+  );
+
+  const chosenKeys: string[] = validCandidates.slice(0, 4);
+  if (chosenKeys.length < 4) {
+    const extraPool = shuffleFisherYates(
+      nonSilentPlates.filter((p) => !chosenKeys.includes(p))
+    );
+    for (const p of extraPool) {
+      if (chosenKeys.length >= 4) break;
+      chosenKeys.push(p);
+    }
+  }
+
+  const keySet = new Set(chosenKeys);
+  const remaining = shuffleFisherYates(nonSilentPlates.filter((p) => !keySet.has(p)));
+
+  const buckets: [string[], string[], string[], string[]] = [[], [], [], []];
+  remaining.forEach((plate, idx) => {
+    buckets[idx % 4].push(plate);
+  });
+
+  const blocks = buckets.map((bucket, idx) =>
+    shuffleFisherYates([...bucket, chosenKeys[idx]].filter(Boolean))
+  );
+
+  return {
+    block1: blocks[0],
+    block2: blocks[1],
+    block3: blocks[2],
+    block4: blocks[3],
+    keyPlates: {
+      block1: chosenKeys[0] ?? '',
+      block2: chosenKeys[1] ?? '',
+      block3: chosenKeys[2] ?? '',
+      block4: chosenKeys[3] ?? '',
+    },
+    allKeyPlates: chosenKeys,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+export function formatExpeditionTimeLabel(elapsedMs: number): {
+  elapsedDays: number;
+  timeLabel: string;
+} {
+  const safeMs = Math.max(0, elapsedMs);
+  const elapsedDays = Number((safeMs / 86400000).toFixed(2));
+  const totalHours = safeMs / 3600000;
+  if (totalHours < 1) {
+    const mins = Math.max(1, Math.round(safeMs / 60000));
+    return {
+      elapsedDays,
+      timeLabel: `${mins} ${mins === 1 ? 'minuto' : 'minutos'}`,
+    };
+  }
+  if (totalHours < 24) {
+    const hours = Math.max(1, Math.round(totalHours));
+    return {
+      elapsedDays,
+      timeLabel: `${hours} ${hours === 1 ? 'hora' : 'horas'}`,
+    };
+  }
+  const days = Math.max(1, Math.round(totalHours / 24));
+  return {
+    elapsedDays,
+    timeLabel: `${days} ${days === 1 ? 'día' : 'días'}`,
+  };
+}
+
+export function evaluateExpeditionMedal(
+  elapsedDays: number,
+  rules: ExpeditionRulesConfig,
+  timeLabel: string
+): { medalRule: ExpeditionMedalRule; medalAwarded: string } {
+  const sorted = [...rules.medals].sort((a, b) => a.maxDays - b.maxDays);
+  const fallbackMedal: ExpeditionMedalRule = sorted[sorted.length - 1] ?? {
+    id: 'guardian',
+    maxDays: rules.maxDays,
+    name: 'Medalla Guardián del Secano',
+    subtitle: 'Exploración Contemplativa',
+  };
+  const matched = sorted.find((m) => elapsedDays <= m.maxDays) ?? fallbackMedal;
+  return {
+    medalRule: matched,
+    medalAwarded: `${matched.name} · ${timeLabel}`,
+  };
+}
+
 export function sanitizeSvgLayout(rawLayout: Partial<SvgLayoutConfig> | undefined): SvgLayoutConfig {
   const avoidZones: SvgAvoidZone[] | undefined = Array.isArray(rawLayout?.avoidZones)
     ? rawLayout.avoidZones
@@ -498,15 +722,64 @@ export async function ensureD1Ready(db: D1Database): Promise<void> {
       `CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
       `CREATE TABLE IF NOT EXISTS lots (id TEXT PRIMARY KEY, prefix TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS field_codes (code TEXT PRIMARY KEY, pin TEXT NOT NULL, label TEXT NOT NULL, plates_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Disponible', lot_prefix TEXT NOT NULL, lot_category TEXT NOT NULL, lot_name TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, scans INTEGER NOT NULL DEFAULT 0, commercial_return_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, validated_at TEXT, album_code TEXT, collector_name TEXT, collector_email TEXT, collector_whatsapp TEXT, nfc_tag_uid TEXT, nfc_written_at TEXT, nfc_protected INTEGER NOT NULL DEFAULT 0)`,
-      `CREATE TABLE IF NOT EXISTS collectors (album_code TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '', pieces_validated INTEGER NOT NULL DEFAULT 0, species_names_json TEXT NOT NULL DEFAULT '[]', first_origin_category TEXT NOT NULL DEFAULT 'comercial', subsequent_commercial_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS collectors (album_code TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', whatsapp TEXT NOT NULL DEFAULT '', pieces_validated INTEGER NOT NULL DEFAULT 0, species_names_json TEXT NOT NULL DEFAULT '[]', first_origin_category TEXT NOT NULL DEFAULT 'comercial', subsequent_commercial_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, expedition_map_json TEXT, bio_plates_json TEXT NOT NULL DEFAULT '[]', origin_city TEXT NOT NULL DEFAULT '', age_range TEXT NOT NULL DEFAULT '', group_mode TEXT NOT NULL DEFAULT '', testimony TEXT NOT NULL DEFAULT '', completed_at TEXT, elapsed_days REAL, medal_awarded TEXT NOT NULL DEFAULT '', reptiles_unlocked INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS species_extra_scans (species_id TEXT PRIMARY KEY, scans INTEGER NOT NULL DEFAULT 0)`,
       `CREATE TABLE IF NOT EXISTS species_overrides (species_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
       `CREATE TABLE IF NOT EXISTS custom_species (species_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
       `CREATE TABLE IF NOT EXISTS deleted_species (species_id TEXT PRIMARY KEY)`,
-      `CREATE TABLE IF NOT EXISTS sightings (id TEXT PRIMARY KEY, species_id TEXT NOT NULL, common_name TEXT NOT NULL, scientific_name TEXT NOT NULL DEFAULT '', plate_number TEXT NOT NULL DEFAULT '00', locality TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, observed_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual', photo_data_url TEXT, sound_session_id TEXT, synced_at TEXT NOT NULL, explorer_label TEXT NOT NULL DEFAULT 'Explorador de Campo')`,
-      `CREATE TABLE IF NOT EXISTS sound_sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL, locality TEXT NOT NULL, lat REAL, lng REAL, week INTEGER NOT NULL DEFAULT 1, duration_sec REAL NOT NULL DEFAULT 3.0, recorded_at TEXT NOT NULL, author_label TEXT NOT NULL DEFAULT 'Naturalista de campo', audio_url TEXT NOT NULL, species_json TEXT NOT NULL DEFAULT '[]')`,
+      `CREATE TABLE IF NOT EXISTS sightings (id TEXT PRIMARY KEY, species_id TEXT NOT NULL, common_name TEXT NOT NULL, scientific_name TEXT NOT NULL DEFAULT '', plate_number TEXT NOT NULL DEFAULT '00', locality TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, observed_at TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'manual', photo_data_url TEXT, sound_session_id TEXT, synced_at TEXT NOT NULL, explorer_label TEXT NOT NULL DEFAULT 'Explorador de Campo', album_code TEXT)`,
+      `CREATE TABLE IF NOT EXISTS sound_sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL, locality TEXT NOT NULL, lat REAL, lng REAL, week INTEGER NOT NULL DEFAULT 1, duration_sec REAL NOT NULL DEFAULT 3.0, recorded_at TEXT NOT NULL, author_label TEXT NOT NULL DEFAULT 'Naturalista de campo', audio_url TEXT NOT NULL, species_json TEXT NOT NULL DEFAULT '[]', album_code TEXT, is_official INTEGER NOT NULL DEFAULT 0)`,
     ];
     await db.batch(ddlStatements.map((q) => db.prepare(q)));
+
+    // Idempotent column migrations for pre-existing D1 databases
+    const [colInfo, sightInfo, soundInfo] = await Promise.all([
+      db.prepare(`PRAGMA table_info(collectors)`).all<{ name: string }>(),
+      db.prepare(`PRAGMA table_info(sightings)`).all<{ name: string }>(),
+      db.prepare(`PRAGMA table_info(sound_sessions)`).all<{ name: string }>(),
+    ]);
+    const existingColCols = new Set((colInfo.results ?? []).map((c) => c.name));
+    const existingSightCols = new Set((sightInfo.results ?? []).map((c) => c.name));
+    const existingSoundCols = new Set((soundInfo.results ?? []).map((c) => c.name));
+
+    const alterStmts: D1PreparedStatement[] = [];
+    const collectorCols: Array<[string, string]> = [
+      ['expedition_map_json', 'TEXT'],
+      ['bio_plates_json', `TEXT NOT NULL DEFAULT '[]'`],
+      ['origin_city', `TEXT NOT NULL DEFAULT ''`],
+      ['age_range', `TEXT NOT NULL DEFAULT ''`],
+      ['group_mode', `TEXT NOT NULL DEFAULT ''`],
+      ['testimony', `TEXT NOT NULL DEFAULT ''`],
+      ['completed_at', 'TEXT'],
+      ['elapsed_days', 'REAL'],
+      ['medal_awarded', `TEXT NOT NULL DEFAULT ''`],
+      ['reptiles_unlocked', `INTEGER NOT NULL DEFAULT 0`],
+    ];
+    for (const [colName, colDef] of collectorCols) {
+      if (!existingColCols.has(colName)) {
+        alterStmts.push(db.prepare(`ALTER TABLE collectors ADD COLUMN ${colName} ${colDef}`));
+      }
+    }
+    if (!existingSightCols.has('album_code')) {
+      alterStmts.push(db.prepare(`ALTER TABLE sightings ADD COLUMN album_code TEXT`));
+    }
+    if (!existingSoundCols.has('album_code')) {
+      alterStmts.push(db.prepare(`ALTER TABLE sound_sessions ADD COLUMN album_code TEXT`));
+    }
+    if (!existingSoundCols.has('is_official')) {
+      alterStmts.push(
+        db.prepare(`ALTER TABLE sound_sessions ADD COLUMN is_official INTEGER NOT NULL DEFAULT 0`)
+      );
+    }
+    alterStmts.push(
+      db
+        .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('expedition_rules', ?)`)
+        .bind(JSON.stringify(DEFAULT_EXPEDITION_RULES))
+    );
+    if (alterStmts.length > 0) {
+      await db.batch(alterStmts);
+    }
+
     schemaBootstrapped = true;
   }
 
@@ -577,6 +850,9 @@ export async function ensureD1Ready(db: D1Database): Promise<void> {
     db
       .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('nfc_security', ?)`)
       .bind(JSON.stringify(DEFAULT_NFC_SECURITY)),
+    db
+      .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('expedition_rules', ?)`)
+      .bind(JSON.stringify(DEFAULT_EXPEDITION_RULES)),
     db
       .prepare(`INSERT OR IGNORE INTO app_config (key, value) VALUES ('last_sync_timestamp', ?)`)
       .bind(new Date().toISOString()),
@@ -729,30 +1005,93 @@ export async function listLotsD1(db: D1Database): Promise<LotDefinition[]> {
   }));
 }
 
+export function mapDbRowToCollector(r: Record<string, unknown>): CollectorRecord {
+  let speciesNames: string[] = [];
+  try {
+    speciesNames = JSON.parse(String(r.species_names_json ?? '[]')) as string[];
+  } catch {
+    speciesNames = [];
+  }
+
+  let bioPlates: string[] = [];
+  try {
+    const parsed = JSON.parse(String(r.bio_plates_json ?? '[]'));
+    if (Array.isArray(parsed)) {
+      bioPlates = parsed.map(normalizePlateNumber).filter(Boolean);
+    }
+  } catch {
+    bioPlates = [];
+  }
+
+  let expeditionMap: ExpeditionMapConfig | null = null;
+  if (r.expedition_map_json) {
+    try {
+      expeditionMap = JSON.parse(String(r.expedition_map_json)) as ExpeditionMapConfig;
+    } catch {
+      expeditionMap = null;
+    }
+  }
+
+  return {
+    albumCode: String(r.album_code),
+    name: String(r.name),
+    email: String(r.email ?? ''),
+    whatsapp: String(r.whatsapp ?? ''),
+    piecesValidated: Number(r.pieces_validated ?? 0),
+    speciesNames,
+    firstOriginCategory: (String(r.first_origin_category) as LotCategory) || 'comercial',
+    subsequentCommercialCount: Number(r.subsequent_commercial_count ?? 0),
+    createdAt: String(r.created_at),
+    expeditionMap,
+    bioPlates,
+    originCity: r.origin_city ? String(r.origin_city) : '',
+    ageRange: r.age_range ? String(r.age_range) : '',
+    groupMode: r.group_mode ? String(r.group_mode) : '',
+    testimony: r.testimony ? String(r.testimony) : '',
+    completedAt: r.completed_at ? String(r.completed_at) : undefined,
+    elapsedDays:
+      r.elapsed_days !== null && r.elapsed_days !== undefined
+        ? Number(r.elapsed_days)
+        : undefined,
+    medalAwarded: r.medal_awarded ? String(r.medal_awarded) : '',
+    reptilesUnlocked: Boolean(r.reptiles_unlocked),
+  };
+}
+
 export async function listCollectorsD1(db: D1Database): Promise<CollectorRecord[]> {
   await ensureD1Ready(db);
   const res = await db
     .prepare(`SELECT * FROM collectors ORDER BY created_at DESC`)
     .all<Record<string, unknown>>();
-  return (res.results ?? []).map((r) => {
-    let speciesNames: string[] = [];
-    try {
-      speciesNames = JSON.parse(String(r.species_names_json ?? '[]')) as string[];
-    } catch {
-      speciesNames = [];
-    }
-    return {
-      albumCode: String(r.album_code),
-      name: String(r.name),
-      email: String(r.email ?? ''),
-      whatsapp: String(r.whatsapp ?? ''),
-      piecesValidated: Number(r.pieces_validated ?? 0),
-      speciesNames,
-      firstOriginCategory: (String(r.first_origin_category) as LotCategory) || 'comercial',
-      subsequentCommercialCount: Number(r.subsequent_commercial_count ?? 0),
-      createdAt: String(r.created_at),
-    };
-  });
+  return (res.results ?? []).map(mapDbRowToCollector);
+}
+
+export async function ensureCollectorExpeditionMapD1(
+  db: D1Database,
+  collector: CollectorRecord,
+  catalog?: SpeciesCardData[],
+  rules?: ExpeditionRulesConfig
+): Promise<ExpeditionMapConfig> {
+  if (
+    collector.expeditionMap &&
+    Array.isArray(collector.expeditionMap.block1) &&
+    collector.expeditionMap.block1.length > 0
+  ) {
+    return collector.expeditionMap;
+  }
+  const effectiveCatalog = catalog ?? (await getEffectiveCatalogD1(db));
+  const effectiveRules =
+    rules ??
+    sanitizeExpeditionRules(
+      await getConfigJsonD1<ExpeditionRulesConfig>(db, 'expedition_rules', DEFAULT_EXPEDITION_RULES)
+    );
+  const generated = generateExpeditionMap(effectiveCatalog, effectiveRules);
+  await db
+    .prepare(`UPDATE collectors SET expedition_map_json = ? WHERE album_code = ?`)
+    .bind(JSON.stringify(generated), collector.albumCode)
+    .run();
+  collector.expeditionMap = generated;
+  return generated;
 }
 
 export function mapDbRowToSighting(r: Record<string, unknown>): SyncedSightingRecord {
@@ -772,6 +1111,7 @@ export function mapDbRowToSighting(r: Record<string, unknown>): SyncedSightingRe
     soundSessionId: r.sound_session_id ? String(r.sound_session_id) : undefined,
     syncedAt: String(r.synced_at),
     explorerLabel: r.explorer_label ? String(r.explorer_label) : 'Explorador de Campo',
+    albumCode: r.album_code ? String(r.album_code) : undefined,
   };
 }
 
@@ -916,6 +1256,62 @@ export async function buildFullMetricsD1(db: D1Database) {
     0
   );
 
+  const bioCollectors = collectors.filter(
+    (c) => (c.bioPlates?.length ?? 0) > 0 || Boolean(c.completedAt)
+  );
+  const completedBioCollectors = collectors.filter((c) => Boolean(c.completedAt));
+  const reptilesUnlockedCount = collectors.filter((c) => Boolean(c.reptilesUnlocked)).length;
+  const elapsedSamples = completedBioCollectors
+    .map((c) => c.elapsedDays)
+    .filter((d): d is number => typeof d === 'number' && Number.isFinite(d));
+  const avgElapsedDays =
+    elapsedSamples.length > 0
+      ? Number((elapsedSamples.reduce((a, b) => a + b, 0) / elapsedSamples.length).toFixed(1))
+      : 0;
+
+  const medalsBreakdown: Record<string, number> = {};
+  const byOriginCity: Record<string, number> = {};
+  const byAgeRange: Record<string, number> = {};
+  const byGroupMode: Record<string, number> = {};
+  const testimonies: Array<{
+    albumCode: string;
+    name: string;
+    originCity: string;
+    ageRange: string;
+    groupMode: string;
+    medalAwarded: string;
+    completedAt?: string;
+    testimony: string;
+  }> = [];
+
+  for (const c of collectors) {
+    if (c.medalAwarded) {
+      const medalBase = c.medalAwarded.split('·')[0].trim();
+      medalsBreakdown[medalBase] = (medalsBreakdown[medalBase] ?? 0) + 1;
+    }
+    if (c.originCity) {
+      byOriginCity[c.originCity] = (byOriginCity[c.originCity] ?? 0) + 1;
+    }
+    if (c.ageRange) {
+      byAgeRange[c.ageRange] = (byAgeRange[c.ageRange] ?? 0) + 1;
+    }
+    if (c.groupMode) {
+      byGroupMode[c.groupMode] = (byGroupMode[c.groupMode] ?? 0) + 1;
+    }
+    if (c.testimony) {
+      testimonies.push({
+        albumCode: c.albumCode,
+        name: c.name,
+        originCity: c.originCity || '',
+        ageRange: c.ageRange || '',
+        groupMode: c.groupMode || '',
+        medalAwarded: c.medalAwarded || '',
+        completedAt: c.completedAt,
+        testimony: c.testimony,
+      });
+    }
+  }
+
   return {
     summary: {
       totalSpecies: catalog.length,
@@ -942,6 +1338,17 @@ export async function buildFullMetricsD1(db: D1Database) {
       .slice(0, 8),
     stockAlerts,
     collectors,
+    expeditionStats: {
+      totalExpeditions: bioCollectors.length,
+      completedExpeditions: completedBioCollectors.length,
+      reptilesUnlockedCount,
+      avgElapsedDays,
+      medalsBreakdown,
+      byOriginCity,
+      byAgeRange,
+      byGroupMode,
+      testimonies,
+    },
     promoMonitor: {
       totalEmitted: promoMonitor.length,
       activatedCount: promoValidated,
@@ -955,6 +1362,147 @@ export async function buildFullMetricsD1(db: D1Database) {
     },
     sightings: sightingsSummary,
   };
+}
+
+export function validateExternalHttpsAudioUrl(
+  raw: unknown
+): { ok: true; url: string } | { ok: false; message: string } {
+  if (typeof raw !== 'string') {
+    return { ok: false, message: 'Debes pegar un enlace externo https:// válido.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) {
+    return { ok: false, message: 'El enlace externo es obligatorio (máximo 1000 caracteres).' };
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('data:') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('http:') ||
+    lower.startsWith('javascript:') ||
+    lower.startsWith('file:')
+  ) {
+    return {
+      ok: false,
+      message:
+        'Solo se aceptan enlaces externos seguros con https:// (no se admiten data:, blob:, http: ni archivos binarios).',
+    };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return {
+        ok: false,
+        message: 'El enlace de audio debe comenzar con https://.',
+      };
+    }
+    if (!parsed.hostname || !parsed.hostname.includes('.') || parsed.username || parsed.password) {
+      return {
+        ok: false,
+        message: 'La URL https:// ingresada no es un dominio público válido.',
+      };
+    }
+    return { ok: true, url: parsed.toString() };
+  } catch {
+    return {
+      ok: false,
+      message: 'El enlace externo no tiene un formato de URL https:// válido.',
+    };
+  }
+}
+
+export function validateAdminSoundAudioUrl(
+  raw: unknown
+): { ok: true; url: string } | { ok: false; message: string } {
+  if (typeof raw !== 'string') {
+    return { ok: false, message: 'Debes subir un archivo .mp3 a R2 o indicar una URL válida.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) {
+    return { ok: false, message: 'URL de audio inválida.' };
+  }
+  if (trimmed.startsWith('/api?action=media&file=') && !trimmed.includes('..')) {
+    return { ok: true, url: trimmed };
+  }
+  return validateExternalHttpsAudioUrl(trimmed);
+}
+
+export function sanitizeSoundSessionSpecies(raw: unknown): SoundSessionSpeciesEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SoundSessionSpeciesEntry[] = [];
+  for (const item of raw.slice(0, 34)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const commonName =
+      typeof obj.commonName === 'string' ? obj.commonName.trim().slice(0, 120) : '';
+    const scientificName =
+      typeof obj.scientificName === 'string' ? obj.scientificName.trim().slice(0, 140) : '';
+    if (!commonName && !scientificName) continue;
+    const key =
+      typeof obj.key === 'string' && obj.key.trim()
+        ? obj.key.trim().slice(0, 140)
+        : (scientificName || commonName).toLowerCase();
+    const rawConf = Number(obj.bestConfidence);
+    const bestConfidence = Number.isFinite(rawConf)
+      ? Math.max(1, Math.min(100, Math.round(rawConf)))
+      : 75;
+    const rawOcc =
+      obj.occurrencePct === null || obj.occurrencePct === undefined
+        ? null
+        : Number(obj.occurrencePct);
+    const occurrencePct =
+      rawOcc !== null && Number.isFinite(rawOcc)
+        ? Math.max(0, Math.min(100, Math.round(rawOcc)))
+        : null;
+    const colorHex =
+      typeof obj.colorHex === 'string' && /^#[0-9a-f]{3,8}$/i.test(obj.colorHex.trim())
+        ? obj.colorHex.trim()
+        : '#1b362d';
+    const rawMoments = Array.isArray(obj.moments) ? obj.moments : [];
+    const moments: SoundSessionMoment[] = [];
+    for (let idx = 0; idx < Math.min(rawMoments.length, 25); idx += 1) {
+      const m = rawMoments[idx];
+      if (!m || typeof m !== 'object') continue;
+      const mObj = m as Record<string, unknown>;
+      const ts = Number(mObj.timestampSec);
+      const timestampSec = Number.isFinite(ts) && ts >= 0 ? Math.round(ts * 10) / 10 : 0;
+      const mConf = Number(mObj.confidence);
+      const confidence = Number.isFinite(mConf)
+        ? Math.max(1, Math.min(100, Math.round(mConf)))
+        : bestConfidence;
+      const timeLabel =
+        typeof mObj.timeLabel === 'string' && mObj.timeLabel.trim()
+          ? mObj.timeLabel.trim().slice(0, 16)
+          : `${Math.floor(timestampSec / 60)}:${String(Math.floor(timestampSec % 60)).padStart(2, '0')}`;
+      moments.push({
+        id:
+          typeof mObj.id === 'string' && mObj.id.trim()
+            ? mObj.id.trim().slice(0, 64)
+            : `m-${idx + 1}`,
+        timestampSec,
+        timeLabel,
+        confidence,
+      });
+    }
+    out.push({
+      key,
+      commonName: commonName || scientificName,
+      scientificName: scientificName || commonName,
+      anidaSpeciesId:
+        typeof obj.anidaSpeciesId === 'string' && obj.anidaSpeciesId.trim()
+          ? obj.anidaSpeciesId.trim().slice(0, 40)
+          : null,
+      plateNumber:
+        typeof obj.plateNumber === 'string' && obj.plateNumber.trim()
+          ? obj.plateNumber.trim().slice(0, 16)
+          : null,
+      bestConfidence,
+      occurrencePct,
+      colorHex,
+      moments,
+    });
+  }
+  return out;
 }
 
 export async function listSoundSessionsD1(db: D1Database): Promise<OnlineSoundSessionRecord[]> {
@@ -981,6 +1529,39 @@ export async function listSoundSessionsD1(db: D1Database): Promise<OnlineSoundSe
       authorLabel: String(r.author_label ?? 'Naturalista de campo'),
       audioUrl: String(r.audio_url),
       species,
+      albumCode: r.album_code ? String(r.album_code) : undefined,
+      isOfficial: Boolean(r.is_official),
     };
   });
 }
+
+export async function saveSoundSessionD1(
+  db: D1Database,
+  session: OnlineSoundSessionRecord
+): Promise<OnlineSoundSessionRecord> {
+  await ensureD1Ready(db);
+  await db
+    .prepare(
+      `INSERT OR REPLACE INTO sound_sessions
+       (id, title, locality, lat, lng, week, duration_sec, recorded_at, author_label, audio_url, species_json, album_code, is_official)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      session.id,
+      session.title,
+      session.locality,
+      session.lat,
+      session.lng,
+      session.week,
+      session.durationSec,
+      session.recordedAt,
+      session.authorLabel,
+      session.audioUrl,
+      JSON.stringify(session.species),
+      session.albumCode ?? null,
+      session.isOfficial ? 1 : 0
+    )
+    .run();
+  return session;
+}
+

@@ -467,32 +467,28 @@
       <!-- 01 -->
       <section id="servidor" class="section-card">
         <div class="section-num">SECCIÓN 01</div>
-        <h2 class="section-title">Arquitectura del Servidor y Almacenamiento</h2>
+        <h2 class="section-title">Arquitectura del Servidor, D1, R2 y Almacenamiento</h2>
         <p>
-          El Back End opera con arquitectura dual: servidor Node.js/Express (<code>server.ts</code>) para desarrollo y producción estándar, y arquitectura serverless edge para <strong>Cloudflare Pages / Workers</strong> (<code>functions/worker.ts</code> y <code>wrangler.toml</code> con base de datos relacional D1 y bucket R2).
+          El Back End opera con arquitectura dual: servidor Node.js/Express (<code>server.ts</code>) para desarrollo local, y arquitectura serverless edge para <strong>Cloudflare Pages / Workers</strong> con base de datos relacional D1 y bucket R2 (<code>functions/</code> y <code>schema.sql</code>).
         </p>
 
         <div class="grid-2">
           <div class="info-box">
-            <h4>Modos de Ejecución</h4>
+            <h4>Esquema Relacional D1 Actualizado</h4>
             <ul>
-              <li><strong>Desarrollo Local (<code>npm run dev</code>):</strong> Monta <code>vite.middlewares</code> en Express con HMR desactivado para máxima estabilidad.</li>
-              <li><strong>Producción Express (<code>npm run build</code> + <code>npm start</code>):</strong> Sirve los archivos compilados desde <code>/dist</code> y atiende la API REST en el puerto 3000.</li>
-              <li><strong>Cloudflare Workers (Edge):</strong> Ejecuta endpoints serverless en <code>functions/</code> enlazando D1 (<code>DB</code>) y R2 (<code>MEDIA_BUCKET</code>) a nivel global con latencia mínima.</li>
+              <li><strong>Tabla <code>collectors</code>:</strong> Incluye columnas para expedición bioacústica y cierre demográfico: <code>bio_plates_json</code>, <code>expedition_map_json</code>, <code>origin_city</code>, <code>age_range</code>, <code>group_mode</code>, <code>testimony</code>, <code>completed_at</code>, <code>elapsed_days</code>, <code>medal_awarded</code>, y <code>reptiles_unlocked</code>.</li>
+              <li><strong>Tabla <code>sightings</code> y <code>sound_sessions</code>:</strong> Vinculadas con <code>album_code</code> para registrar avistamientos y enlaces externos de audio <code>https://</code> comunitarios.</li>
+              <li><strong>Tabla <code>app_config</code>:</strong> Almacena ajustes dinámicos de taller y la clave maestra <code>expedition_rules</code> para reglas de Aves Llave y plazos.</li>
             </ul>
           </div>
           <div class="info-box">
-            <h4>Persistencia Atómica y Audio MP3</h4>
+            <h4>Política de Resguardo de Cloudflare R2 (<code>anida-media</code>)</h4>
             <ul>
-              <li><strong><code>.anida-store.json</code>:</strong> Guarda de forma atómica todas las piezas/tokens, lotes, coleccionistas, métricas de escaneos, overrides de especies, contacto del taller, sesiones bioacústicas y avistamientos en terreno.</li>
-              <li><strong><code>.anida-sessions/&lt;ID&gt;.mp3</code>:</strong> Almacenamiento físico de grabaciones bioacústicas comprimidas a 32 kHz / 96 kbps (hasta 8x más ligeras que WAV).</li>
-              <li><strong>Exportación en vivo:</strong> Endpoint <code>GET /api?action=download-project</code> que genera dinámicamente el archivo ZIP limpio (8.6 MB) listo para sincronizar con GitHub y desplegar en Cloudflare.</li>
+              <li><strong>Bloqueo estricto en rutas públicas:</strong> Las subidas binarias directas a <code>MEDIA_BUCKET</code> están prohibidas en endpoints públicos para prevenir abuso de almacenamiento.</li>
+              <li><strong>Curaduría Exclusiva (Admin):</strong> Solo los endpoints administrativos protegidos con la clave maestra en <code>#admin</code> (incluyendo <code>admin-upload-media</code> para sesiones sonoras oficiales) tienen acceso de escritura a R2.</li>
+              <li><strong>Registros Ligeros Comunitarios:</strong> Las aportaciones de visitantes en <code>sound_sessions</code> y avistamientos almacenan metadatos en D1 y enlaces externos <code>https://</code> (0 bytes consumidos en R2).</li>
             </ul>
           </div>
-        </div>
-
-        <div class="callout callout-warn">
-          <strong>Plan Estratégico de Rutas y Realidad Aumentada:</strong> Para desacoplar la carga de GPU y memoria de los modelos 3D del motor de audio IA, la hoja de ruta de desarrollo de <em>Pasaportes de Comercios y Vuelos AR</em> está documentada en <code>docs/ESTRATEGIA_PASAPORTE_Y_RUTAS_AR.md</code>.
         </div>
       </section>
 
@@ -658,6 +654,10 @@
             <tr><td><code>POST /api?action=track-scan</code></td><td>Registra lectura QR/NFC por token o visita a especie.</td></tr>
             <tr><td><code>POST /api?action=unlock</code></td><td>Valida <code>token + pin</code>, desbloquea láminas y crea/actualiza código <code>ANIDA-XXXX</code>.</td></tr>
             <tr><td><code>POST /api?action=recover-album</code></td><td>Restaura todas las láminas asociadas a un código de álbum existente.</td></tr>
+            <tr><td><code>POST /api?action=bio-claim</code></td><td>Inicia o reclama el álbum gratuito de expedición bioacústica asignando código <code>ANIDA-XXXX</code>.</td></tr>
+            <tr><td><code>POST /api?action=bio-close-science</code></td><td>Valida el cierre demográfico y científico de las 32 voces de aves para revelar reptiles protegidos.</td></tr>
+            <tr><td><code>POST /api?action=bio-unlock-reptiles</code></td><td>Desbloquea los lagartos protegidos con el enlace mágico de retorno de WhatsApp.</td></tr>
+            <tr><td><code>POST /api?action=admin-save-expedition-rules</code></td><td>Edita desde <code>#admin</code> las reglas de Aves Llave candidatas, plazos y medallas.</td></tr>
             <tr><td><code>GET / POST /api/sightings</code></td><td>Lista y publica hallazgos georreferenciados (con foto opcional y/o sesión de audio).</td></tr>
             <tr><td><code>GET / POST / DELETE /api/sound-sessions</code></td><td>Biblioteca de escuchas bioacústicas grabadas (audio MP3 comprimido a 96 kbps / WAV + marcadores).</td></tr>
             <tr><td><code>GET /api/sound-sessions/:id/audio</code></td><td>Entrega el audio <code>.mp3</code> (o <code>.wav</code> de respaldo) de una escucha con caché inmutable.</td></tr>

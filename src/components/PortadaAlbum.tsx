@@ -75,10 +75,16 @@ interface PortadaAlbumProps {
   unlockedIds: Set<string>;
   totalCatalogCount: number;
   savedAlbumCode?: string;
+  expeditionCompleted?: boolean;
+  reptilesUnlocked?: boolean;
+  medalAwarded?: string;
+  expeditionTimeLabel?: string;
   onGoToAudio: () => void;
   onScrollToCollection: () => void;
   onOpenUnlockModal?: () => void;
   onOpenRecoverModal?: () => void;
+  onOpenCitizenScienceClose?: () => void;
+  onViewCelebrationMedal?: () => void;
 }
 
 export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
@@ -86,10 +92,16 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
   unlockedIds,
   totalCatalogCount,
   savedAlbumCode,
+  expeditionCompleted = false,
+  reptilesUnlocked = false,
+  medalAwarded = '',
+  expeditionTimeLabel = '',
   onGoToAudio,
   onScrollToCollection,
   onOpenUnlockModal,
   onOpenRecoverModal,
+  onOpenCitizenScienceClose,
+  onViewCelebrationMedal,
 }) => {
   const [activePilar, setActivePilar] = useState<string | null>(null);
   const [showAcquisitionGuide, setShowAcquisitionGuide] = useState<boolean>(false);
@@ -112,6 +124,19 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
 
   const unlockedCount = unlockedIds.size;
   const progressPct = Math.min(100, Math.round((unlockedCount / totalCatalogCount) * 100));
+
+  const nonSilentSpecies = speciesList.filter(
+    (s) => !['13', '14'].includes(s.plateNumber.padStart(2, '0'))
+  );
+  const silentReptileSpecies = speciesList.filter((s) =>
+    ['13', '14'].includes(s.plateNumber.padStart(2, '0'))
+  );
+  const has32Voices =
+    nonSilentSpecies.length >= 32 && nonSilentSpecies.every((s) => unlockedIds.has(s.id));
+  const reptilesStillLocked =
+    silentReptileSpecies.length > 0
+      ? silentReptileSpecies.some((s) => !unlockedIds.has(s.id))
+      : !reptilesUnlocked;
 
   const SERIES_TOTALS: Array<{ name: SpeciesCardData['series']; total: number }> = [
     { name: 'Aves', total: 24 },
@@ -187,10 +212,10 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
           </span>
           <div>
             <p className="text-xs font-bold text-[#1b362d]">
-              ¿Ves láminas bloqueadas? Adquiere tus fichas o el pase digital
+              ¿Ves láminas bloqueadas? Desbloquéalas escuchando el territorio o con fichas del Taller
             </p>
             <p className="text-[11px] text-[#1b362d]/70">
-              Fichas impresas con QR + PIN o pase digital completo directo con Taller ANIDA en Pañul.
+              Sal a caminar, identifica cantos reales en terreno para abrir tu Álbum de Explorador (gratis) o consigue nuestras fichas físicas con QR + PIN en Taller ANIDA, Pañul.
             </p>
           </div>
         </div>
@@ -201,7 +226,7 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
             onClick={() => setShowAcquisitionGuide((prev) => !prev)}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#c8a642] bg-[#fffdf9] px-3 py-1.5 text-xs font-semibold text-[#8c5a3c] transition-colors hover:bg-[#f8efd4]"
           >
-            <span>{showAcquisitionGuide ? 'Cerrar guía' : '¿Cómo conseguirlas?'}</span>
+            <span>{showAcquisitionGuide ? 'Cerrar guía' : '¿Cómo desbloquear?'}</span>
             {showAcquisitionGuide ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
@@ -239,10 +264,10 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
           <div className="flex items-start justify-between gap-4 border-b border-[#e2dac8] pb-3">
             <div>
               <p className="text-[11px] font-semibold tracking-wider uppercase text-[#8c5a3c]">
-                Guía de Adquisición Oficial · Taller ANIDA
+                Guía Oficial de Desbloqueo · Taller ANIDA
               </p>
               <h3 className="font-serif-editorial text-xl font-bold text-[#1b362d]">
-                Cómo desbloquear tus láminas del Secano Costero
+                Dos vías para completar tu Álbum del Secano Costero
               </h3>
             </div>
             <button
@@ -254,53 +279,35 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#8c5a3c] text-[#fffdf9]">
-                <QrCode className="h-4 w-4" />
+                <Mic className="h-4 w-4" />
               </span>
               <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
-                1. Fichas impresas con QR + PIN
+                Vía 1: Expedición Bioacústica Gratuita en Terreno
               </h4>
               <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
-                Cada ficha oficial creada en nuestro taller incluye su código QR de alta resolución
-                y un PIN alfanumérico único. Al escanearla, anidas la especie de por vida en tu
-                álbum con su ficha técnica botánica y canto real.
+                Identifica un ave en la pestaña <strong>Escuchar</strong>, guarda tu hallazgo dentro de los 3 minutos para obtener tu código <code>ANIDA-XXXX</code> y completa las 32 voces en 14 días (con 4 Aves Llave ocultas que abren bloques de 8 láminas) + cierre silencioso por WhatsApp para los 2 lagartos protegidos.
               </p>
             </div>
 
             <div className="rounded-xl border border-[#c8a642]/40 bg-[#fffbeb] p-4">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#c8a642] text-[#1b362d]">
-                <Sparkles className="h-4 w-4" />
+                <QrCode className="h-4 w-4" />
               </span>
               <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
-                2. Colección Digital Completa
+                Vía 2: Fichas Físicas e Imanes NFC/QR del Taller
               </h4>
               <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
-                ¿Vives fuera de la región o prefieres disfrutar el archivo de aves y fauna en tu
-                teléfono sin esperar envío? Puedes adquirir directamente el pase digital con las 34
-                especies habilitadas de inmediato.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/60 p-4">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1b362d] text-[#fffdf9]">
-                <Truck className="h-4 w-4" />
-              </span>
-              <h4 className="mt-2.5 font-serif-editorial text-base font-bold text-[#1b362d]">
-                3. Envíos o Visita al Taller
-              </h4>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#1b362d]/80">
-                Coordinamos despachos a Santiago y todas las regiones de Chile vía Starken o
-                Chilexpress. Si estás en la zona, visítanos en <strong>Cruce Pañul / Ciruelos</strong>{' '}
-                para conocer el proceso en persona.
+                Obtén fichas impresas con código QR y chip NFC integrado directamente en <strong>Taller ANIDA (Pañul)</strong> o en nuestras caminatas guiadas por el corredor costero de Pichilemu, Cáhuil y Punta de Lobos.
               </p>
             </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1b362d]/10 bg-[#f4f8f5] p-3 text-xs text-[#1b362d]">
             <p>
-              ¿Tienes dudas o quieres encargar tus fichas? Escríbenos directamente al WhatsApp oficial{' '}
+              ¿Tienes dudas o quieres encargar tus fichas físicas? Escríbenos directamente al WhatsApp oficial{' '}
               <strong>{workshopWhatsappNumber}</strong>.
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -424,34 +431,34 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
               </p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
-                  <strong className="font-semibold text-[#1b362d]">1. Escanea tu ficha</strong>
+                  <strong className="font-semibold text-[#1b362d]">1. Escucha en campo</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Acerca tu teléfono al chip NFC o escanea el QR impreso en tu ficha física ANIDA.
+                    Identifica cantos reales al aire libre con el radar bioacústico y abre una vista previa de 3 minutos.
                   </p>
                 </div>
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
-                  <strong className="font-semibold text-[#1b362d]">2. Desbloquea la lámina</strong>
+                  <strong className="font-semibold text-[#1b362d]">2. Crea tu Álbum gratis</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Regístrala en tu álbum para revelar su ilustración botánica, ficha y canto real.
+                    Guarda tu primer hallazgo para recibir tu código ANIDA-XXXX e iniciar tu expedición de 14 días.
                   </p>
                 </div>
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
-                  <strong className="font-semibold text-[#1b362d]">3. Escucha en campo</strong>
+                  <strong className="font-semibold text-[#1b362d]">3. Descubre las Aves Llave</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Usa el micrófono bioacústico para identificar cantos de aves durante tus
-                    recorridos.
+                    Encuentra las voces ocultas que desbloquean bloques de 8 láminas o suma fichas físicas NFC/QR.
                   </p>
                 </div>
                 <div className="rounded-lg bg-[#f7f4eb] p-2.5 text-xs leading-snug text-[#1b362d]/85">
-                  <strong className="font-semibold text-[#1b362d]">4. Mapea y comparte</strong>
+                  <strong className="font-semibold text-[#1b362d]">4. Completa y gana tu medalla</strong>
                   <p className="mt-0.5 text-[11px] text-[#1b362d]/70">
-                    Registra tus avistamientos en el mapa del territorio y compártelos.
+                    Al reunir las 32 voces, valida tu registro de ciencia ciudadana por WhatsApp y revela los 2 lagartos silenciosos.
                   </p>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
         {/* Explorer Progress Footer inside Portada */}
         <div className="mt-5 border-t border-[#e2dac8] pt-4">
@@ -469,8 +476,65 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
               style={{ width: `${progressPct}%` }}
             />
           </div>
+
+          {has32Voices && reptilesStillLocked && onOpenCitizenScienceClose && (
+            <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border border-[#c8a642] bg-[#fffbeb] p-4 sm:flex-row sm:items-center shadow-xs">
+              <div className="flex items-start gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1b362d] text-[#c8a642]">
+                  <Award className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-serif-editorial text-base font-bold text-[#1b362d]">
+                    {expeditionCompleted && medalAwarded
+                      ? `Cierre registrado · ${medalAwarded}`
+                      : '¡32 de 34 voces desbloqueadas!'}
+                  </p>
+                  <p className="text-xs text-[#1b362d]/80">
+                    {expeditionCompleted
+                      ? 'Envía tu mensaje de cierre por WhatsApp y toca el enlace mágico de respuesta para liberar al Lagarto Llorón (13) y Lagarto Nítido (14).'
+                      : 'Solo faltan las 2 especies silenciosas (Lagarto Llorón y Lagarto Nítido). Completa el breve cierre de Ciencia Ciudadana.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenCitizenScienceClose}
+                className="inline-flex min-h-[42px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1b362d] px-4 py-2 text-xs font-bold text-[#fffdf9] shadow-sm transition-colors hover:bg-[#25473c] sm:w-auto"
+              >
+                <Sparkles className="h-4 w-4 text-[#c8a642]" aria-hidden="true" />
+                <span>
+                  {expeditionCompleted
+                    ? 'Abrir WhatsApp y reclamar mis 2 reptiles'
+                    : '¡Completaste las 32 voces del secano! Reclama tus 2 especies silenciosas y tu medalla'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {!reptilesStillLocked && medalAwarded && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c8a642] bg-[#f4f8f5] px-4 py-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <Award className="h-5 w-5 shrink-0 text-[#8c5a3c]" aria-hidden="true" />
+                <div>
+                  <p className="font-bold text-[#1b362d]">{medalAwarded}</p>
+                  <p className="text-[11px] text-[#1b362d]/75">
+                    Álbum completo (34/34){expeditionTimeLabel ? ` · Tiempo: ${expeditionTimeLabel}` : ''}
+                  </p>
+                </div>
+              </div>
+              {onViewCelebrationMedal && (
+                <button
+                  type="button"
+                  onClick={onViewCelebrationMedal}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#1b362d]/20 bg-[#fffdf9] px-3 py-1 font-semibold text-[#1b362d] hover:border-[#c8a642]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#c8a642]" aria-hidden="true" />
+                  <span>Ver medalla</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      </div>
 
       {/* Series Progress Strip (#medallas-anida) */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -505,5 +569,5 @@ export const PortadaAlbum: React.FC<PortadaAlbumProps> = ({
         })}
       </div>
     </div>
-  );
+);
 };

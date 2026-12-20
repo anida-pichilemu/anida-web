@@ -68,7 +68,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "aguila"
     },
     "fieldNote": "Imponente ave rapaz de gran envergadura, plumaje grisáceo y pecho blanco listado.",
-    "unlockedByDefault": true,
     "frontDescription": "Imponente ave rapaz de gran envergadura, plumaje grisáceo y pecho blanco listado. | Hábitat: Zonas de altura y quebradas del secano costero. | Alimentación: Planea en corrientes térmicas buscando pequeños mamíferos. | Comportamiento: Territorial, monógama y constructora de nidos masivos en riscos. | Rasgo clave: Garras Poderosas"
   },
   {
@@ -138,7 +137,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "chincol"
     },
     "fieldNote": "Pequeño pájaro de plumaje parduzco, con un llamativo copete y collar canela.",
-    "unlockedByDefault": true,
     "frontDescription": "Pequeño pájaro de plumaje parduzco, con un llamativo copete y collar canela. | Hábitat: Matorrales, jardines, huertas de Pañul, cercos de Ciruelos y bordes costeros hacia Pichilemu. | Alimentación: Semillas, granos e insectos que busca picoteando en el suelo. | Comportamiento: Muy común y cantor, suele andar en parejas o pequeños grupos. | Rasgo clave: Copete Puntiagudo"
   },
   {
@@ -206,7 +204,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "chucao"
     },
     "fieldNote": "Ave rechoncha de patas largas, lomo café y un babero rojizo inconfundible.",
-    "unlockedByDefault": true,
     "frontDescription": "Ave rechoncha de patas largas, lomo café y un babero rojizo inconfundible. | Hábitat: Suelos húmedos y densos de quebradas umbrías y bosque relicto en Alto Ramírez y quebradas costeras. | Alimentación: Invertebrados, insectos y pequeños frutos entre la hojarasca. | Comportamiento: Muy tímido pero de canto potente; corre velozmente entre matorrales. | Rasgo clave: Patas Largas"
   },
   {
@@ -274,7 +271,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "cisne"
     },
     "fieldNote": "Elegante ave acuática de cuerpo blanco y cuello negro, con carúncula roja.",
-    "unlockedByDefault": true,
     "frontDescription": "Elegante ave acuática de cuerpo blanco y cuello negro, con carúncula roja. | Hábitat: Lagunas, esteros y humedales costeros de Cáhuil y Barrancas rodeados de totorales. | Alimentación: Vegetación acuática sumergida que alcanza con su largo cuello. | Comportamiento: Anda en parejas o pequeños grupos familiares; ave protegida. | Rasgo clave: Cuello Negro"
   },
   {
@@ -333,7 +329,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "loica"
     },
     "fieldNote": "Ave de pecho rojo intenso en contraste con su dorso oscuro.",
-    "unlockedByDefault": true,
     "frontDescription": "Ave de pecho rojo intenso en contraste con su dorso oscuro. | Hábitat: Praderas de secano, campos de Ciruelos, Pañul y terrazas abiertas de Punta de Lobos. | Alimentación: Semillas e insectos en el suelo. | Comportamiento: El macho canta desde postes o arbustos altos para marcar territorio. | Rasgo clave: Pecho Rojo"
   },
   {
@@ -403,7 +398,6 @@ export const INITIAL_SPECIES: SpeciesCardData[] = [
       "synthPreset": "gaviota"
     },
     "fieldNote": "Ave marina de plumaje blanco y grisáceo emblemática del humedal de Cáhuil.",
-    "unlockedByDefault": true,
     "frontDescription": "Ave marina de plumaje blanco y grisáceo emblemática del humedal de Cáhuil. | Hábitat: Litoral costero, salinas de Cáhuil, desembocaduras y humedales de Pichilemu. | Alimentación: Peces pequeños, crustáceos y moluscos en la orilla y cuarteles de sal. | Comportamiento: Gregaria y migratoria; visita la costa y lagunas durante todo el año. | Rasgo clave: Capucha y Salinas"
   }
 ];

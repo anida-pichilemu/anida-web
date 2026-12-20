@@ -2,9 +2,12 @@ import { INITIAL_SPECIES } from '../src/data/initialSpecies';
 import type {
   AdminPieceRecord,
   CollectorRecord,
+  ExpeditionRulesConfig,
   LotCategory,
   LotDefinition,
   NfcWorkshopSecurityConfig,
+  OnlineSoundSessionRecord,
+  SoundSessionSpeciesEntry,
   SpeciesCardData,
   SvgLayoutConfig,
   WorkshopContactConfig,
@@ -14,24 +17,36 @@ import {
   BASE_CATALOG_SPECIES,
   buildFullMetricsD1,
   buildSightingsSummaryD1,
+  clampNum,
   CORRIDOR_LOCALITIES,
   DEFAULT_CONTACT,
+  DEFAULT_EXPEDITION_RULES,
   DEFAULT_NFC_SECURITY,
+  ensureCollectorExpeditionMapD1,
   ensureD1Ready,
+  evaluateExpeditionMedal,
+  formatExpeditionTimeLabel,
   generateAlbumCode,
   generateAlphanumericPin,
+  generateExpeditionMap,
   getConfigJsonD1,
   getEffectiveCatalogD1,
   getR2PublicBaseUrl,
   isValidAdminRequest,
   jsonResponse,
-  listCollectorsD1,
   listFieldCodesD1,
   listLotsD1,
+  listSoundSessionsD1,
   LOT_CATEGORY_LABELS,
+  mapDbRowToCollector,
   mapDbRowToPiece,
+  normalizePlateNumber,
+  sanitizeExpeditionRules,
+  sanitizeSoundSessionSpecies,
   sanitizeSvgLayout,
+  saveSoundSessionD1,
   setConfigJsonD1,
+  validateAdminSoundAudioUrl,
   type PagesContext,
   type SpeciesOverride,
 } from './_shared';
@@ -96,6 +111,15 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       DEFAULT_CONTACT
     );
     return jsonResponse({ ok: true, contact });
+  }
+
+  if (action === 'expedition-rules') {
+    const rawRules = await getConfigJsonD1<ExpeditionRulesConfig>(
+      env.DB,
+      'expedition_rules',
+      DEFAULT_EXPEDITION_RULES
+    );
+    return jsonResponse({ ok: true, expeditionRules: sanitizeExpeditionRules(rawRules) });
   }
 
   if (action === 'inspect-token') {
@@ -170,13 +194,16 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     if (!isValidAdminRequest(request, env)) {
       return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
     }
-    const [catalog, codes, lots, contact, nfcSecurity] = await Promise.all([
-      getEffectiveCatalogD1(env.DB),
-      listFieldCodesD1(env.DB),
-      listLotsD1(env.DB),
-      getConfigJsonD1<WorkshopContactConfig>(env.DB, 'workshop_contact', DEFAULT_CONTACT),
-      getConfigJsonD1<NfcWorkshopSecurityConfig>(env.DB, 'nfc_security', DEFAULT_NFC_SECURITY),
-    ]);
+    const [catalog, codes, lots, contact, nfcSecurity, rawExpeditionRules, soundSessions] =
+      await Promise.all([
+        getEffectiveCatalogD1(env.DB),
+        listFieldCodesD1(env.DB),
+        listLotsD1(env.DB),
+        getConfigJsonD1<WorkshopContactConfig>(env.DB, 'workshop_contact', DEFAULT_CONTACT),
+        getConfigJsonD1<NfcWorkshopSecurityConfig>(env.DB, 'nfc_security', DEFAULT_NFC_SECURITY),
+        getConfigJsonD1<ExpeditionRulesConfig>(env.DB, 'expedition_rules', DEFAULT_EXPEDITION_RULES),
+        listSoundSessionsD1(env.DB),
+      ]);
     return jsonResponse({
       totalInitialPlates: 6,
       totalArchivePlates: Math.max(0, catalog.length - 6),
@@ -184,6 +211,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       lots,
       contact,
       nfcSecurity,
+      expeditionRules: sanitizeExpeditionRules(rawExpeditionRules),
+      soundSessions,
       corridorLocalities: CORRIDOR_LOCALITIES,
     });
   }
@@ -496,28 +525,60 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
   if (action === 'recover-album') {
     const albumCode = typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
-    const collectors = await listCollectorsD1(env.DB);
-    const collector = collectors.find((c) => c.albumCode === albumCode);
-    if (!albumCode || !collector) {
+    if (!albumCode) {
+      return jsonResponse(
+        { ok: false, message: 'Ingresa tu código de álbum ANIDA-XXXX.' },
+        400
+      );
+    }
+    const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+      .bind(albumCode)
+      .first<Record<string, unknown>>();
+    if (!colRow) {
       return jsonResponse(
         { ok: false, message: `No encontramos un álbum registrado con el código "${albumCode}".` },
         404
       );
     }
-    const pieceRows = await env.DB.prepare(`SELECT * FROM field_codes WHERE album_code = ?`)
-      .bind(albumCode)
-      .all<Record<string, unknown>>();
+    const collector = mapDbRowToCollector(colRow);
+    const [pieceRows, catalog, rawRules] = await Promise.all([
+      env.DB.prepare(`SELECT * FROM field_codes WHERE album_code = ?`)
+        .bind(albumCode)
+        .all<Record<string, unknown>>(),
+      getEffectiveCatalogD1(env.DB),
+      getConfigJsonD1<ExpeditionRulesConfig>(env.DB, 'expedition_rules', DEFAULT_EXPEDITION_RULES),
+    ]);
+    const rules = sanitizeExpeditionRules(rawRules);
+    await ensureCollectorExpeditionMapD1(env.DB, collector, catalog, rules);
+
     const pieces = (pieceRows.results ?? []).map(mapDbRowToPiece);
     const plateSet = new Set<string>();
-    pieces.forEach((p) => p.plates.forEach((pl) => plateSet.add(pl)));
-    const catalog = await getEffectiveCatalogD1(env.DB);
-    const unlockedSpecies = catalog.filter((sp) => plateSet.has(sp.plateNumber));
+    pieces.forEach((p) => p.plates.forEach((pl) => plateSet.add(normalizePlateNumber(pl))));
+    (collector.bioPlates ?? []).forEach((pl) => plateSet.add(normalizePlateNumber(pl)));
+
+    const unlockedSpecies = catalog.filter((sp) =>
+      plateSet.has(normalizePlateNumber(sp.plateNumber))
+    );
+
+    let timeLabel: string | undefined;
+    if (typeof collector.elapsedDays === 'number' && Number.isFinite(collector.elapsedDays)) {
+      timeLabel = formatExpeditionTimeLabel(collector.elapsedDays * 86400000).timeLabel;
+    } else if (collector.completedAt) {
+      const diffMs = Math.max(0, Date.parse(collector.completedAt) - Date.parse(collector.createdAt));
+      timeLabel = formatExpeditionTimeLabel(diffMs).timeLabel;
+    }
+
     return jsonResponse({
       ok: true,
       albumCode,
       collector,
       unlockedPlateNumbers: Array.from(plateSet),
+      bioPlateNumbers: collector.bioPlates ?? [],
       unlockedSpecies,
+      medalAwarded: collector.medalAwarded || undefined,
+      elapsedDays: collector.elapsedDays,
+      timeLabel,
+      reptilesUnlocked: Boolean(collector.reptilesUnlocked),
       message: `Álbum ${albumCode} recuperado: ${unlockedSpecies.length} láminas restauradas.`,
     });
   }
@@ -633,9 +694,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           .bind(JSON.stringify(speciesNames), subCount, assignedAlbumCode)
           .run();
       } else {
+        const rawRules = await getConfigJsonD1<ExpeditionRulesConfig>(
+          env.DB,
+          'expedition_rules',
+          DEFAULT_EXPEDITION_RULES
+        );
+        const expMap = generateExpeditionMap(catalog, sanitizeExpeditionRules(rawRules));
         await env.DB.prepare(
-          `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
-           VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+          `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json)
+           VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?, ?)`
         )
           .bind(
             assignedAlbumCode,
@@ -644,7 +711,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             collectorInput.whatsapp?.trim() || '',
             JSON.stringify(unlockedSpecies.map((sp) => sp.commonName)),
             entry.lotCategory,
-            nowIso
+            nowIso,
+            JSON.stringify(expMap)
           )
           .run();
       }
@@ -675,9 +743,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             .bind(assignedAlbumCode)
             .run();
         } else {
+          const rawRules = await getConfigJsonD1<ExpeditionRulesConfig>(
+            env.DB,
+            'expedition_rules',
+            DEFAULT_EXPEDITION_RULES
+          );
+          const expMap = generateExpeditionMap(catalog, sanitizeExpeditionRules(rawRules));
           await env.DB.prepare(
-            `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
-             VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+            `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json)
+             VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?, ?)`
           )
             .bind(
               assignedAlbumCode,
@@ -686,7 +760,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
               entry.collectorWhatsapp || '',
               JSON.stringify(unlockedSpecies.map((sp) => sp.commonName)),
               entry.lotCategory,
-              nowIso
+              nowIso,
+              JSON.stringify(expMap)
             )
             .run();
         }
@@ -1186,13 +1261,21 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         .bind(albumCode)
         .first();
       if (!existingCollector) {
-        const catalog = await getEffectiveCatalogD1(env.DB);
+        const [catalog, rawRules] = await Promise.all([
+          getEffectiveCatalogD1(env.DB),
+          getConfigJsonD1<ExpeditionRulesConfig>(
+            env.DB,
+            'expedition_rules',
+            DEFAULT_EXPEDITION_RULES
+          ),
+        ]);
         const spNames = catalog
           .filter((s) => entry.plates.includes(s.plateNumber))
           .map((s) => s.commonName);
+        const expMap = generateExpeditionMap(catalog, sanitizeExpeditionRules(rawRules));
         await env.DB.prepare(
-          `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
-           VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+          `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json)
+           VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?, ?)`
         )
           .bind(
             albumCode,
@@ -1201,7 +1284,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             entry.collectorWhatsapp || '',
             JSON.stringify(spNames),
             entry.lotCategory,
-            entry.validatedAt
+            entry.validatedAt,
+            JSON.stringify(expMap)
           )
           .run();
       }
@@ -1258,11 +1342,27 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         .bind(name, name, email, whatsapp, albumCode)
         .run();
     } else {
+      const [catalog, rawRules] = await Promise.all([
+        getEffectiveCatalogD1(env.DB),
+        getConfigJsonD1<ExpeditionRulesConfig>(
+          env.DB,
+          'expedition_rules',
+          DEFAULT_EXPEDITION_RULES
+        ),
+      ]);
+      const expMap = generateExpeditionMap(catalog, sanitizeExpeditionRules(rawRules));
       await env.DB.prepare(
-        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
-         VALUES (?, ?, ?, ?, 1, '[]', 'familiar', 0, ?)`
+        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json)
+         VALUES (?, ?, ?, ?, 1, '[]', 'familiar', 0, ?, ?)`
       )
-        .bind(albumCode, name || 'Coleccionista ANIDA', email, whatsapp, new Date().toISOString())
+        .bind(
+          albumCode,
+          name || 'Coleccionista ANIDA',
+          email,
+          whatsapp,
+          new Date().toISOString(),
+          JSON.stringify(expMap)
+        )
         .run();
     }
 
@@ -1334,9 +1434,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         .bind(name, name, email, whatsapp, JSON.stringify(speciesNames), targetAlbumCode)
         .run();
     } else {
+      const rawRules = await getConfigJsonD1<ExpeditionRulesConfig>(
+        env.DB,
+        'expedition_rules',
+        DEFAULT_EXPEDITION_RULES
+      );
+      const expMap = generateExpeditionMap(catalog, sanitizeExpeditionRules(rawRules));
       await env.DB.prepare(
-        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at)
-         VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?)`
+        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json)
+         VALUES (?, ?, ?, ?, 1, ?, ?, 0, ?, ?)`
       )
         .bind(
           targetAlbumCode,
@@ -1345,7 +1451,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           whatsapp || entry.collectorWhatsapp || '',
           JSON.stringify(unlockedSpecies.map((s) => s.commonName)),
           entry.lotCategory,
-          entry.validatedAt
+          entry.validatedAt,
+          JSON.stringify(expMap)
         )
         .run();
     }
@@ -1461,6 +1568,526 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     };
     await setConfigJsonD1(env.DB, 'nfc_security', next);
     return jsonResponse({ ok: true, nfcSecurity: next });
+  }
+
+  if (action === 'admin-save-expedition-rules') {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
+    }
+    const prevRaw = await getConfigJsonD1<ExpeditionRulesConfig>(
+      env.DB,
+      'expedition_rules',
+      DEFAULT_EXPEDITION_RULES
+    );
+    const prev = sanitizeExpeditionRules(prevRaw);
+    const next = sanitizeExpeditionRules(body as Partial<ExpeditionRulesConfig>, prev);
+    await setConfigJsonD1(env.DB, 'expedition_rules', next);
+    return jsonResponse({ ok: true, expeditionRules: next });
+  }
+
+  if (action === 'admin-save-sound-session') {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
+    }
+    const audioCheck = validateAdminSoundAudioUrl(body.audioUrl);
+    if (audioCheck.ok === false) {
+      return jsonResponse({ ok: false, message: audioCheck.message }, 400);
+    }
+
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : '';
+    const locality = typeof body.locality === 'string' ? body.locality.trim().slice(0, 80) : '';
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (
+      !title ||
+      !locality ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return jsonResponse(
+        { ok: false, message: 'Completa título, localidad y coordenadas válidas.' },
+        400
+      );
+    }
+
+    let speciesEntries = sanitizeSoundSessionSpecies(body.species);
+    if (speciesEntries.length === 0 && Array.isArray(body.speciesIds)) {
+      const catalog = await getEffectiveCatalogD1(env.DB);
+      const idSet = new Set(
+        body.speciesIds.map((item) => String(item ?? '').trim().toUpperCase()).filter(Boolean)
+      );
+      const palette = ['#1b362d', '#7c4d1f', '#255264', '#693449', '#4a5a26', '#3d346b'];
+      speciesEntries = catalog
+        .filter((sp) => idSet.has(sp.id.toUpperCase()))
+        .slice(0, 34)
+        .map<SoundSessionSpeciesEntry>((sp, idx) => ({
+          key: sp.scientificName.toLowerCase(),
+          commonName: sp.commonName,
+          scientificName: sp.scientificName,
+          anidaSpeciesId: sp.id,
+          plateNumber: sp.plateNumber,
+          bestConfidence: 95,
+          occurrencePct: 100,
+          colorHex: palette[idx % palette.length],
+          moments: [],
+        }));
+    }
+
+    const nowIso = new Date().toISOString();
+    const rawId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : '';
+    const id =
+      rawId && /^[A-Z0-9-]{4,48}$/i.test(rawId)
+        ? rawId
+        : `OFICIAL-${Date.now().toString(36).toUpperCase()}-${generateAlphanumericPin(3)}`;
+
+    const session: OnlineSoundSessionRecord = {
+      id,
+      title,
+      locality,
+      lat: Math.round(lat * 1_000_000) / 1_000_000,
+      lng: Math.round(lng * 1_000_000) / 1_000_000,
+      week: clampNum(body.week, 1, 52, 1),
+      durationSec: clampNum(body.durationSec, 1, 7200, 15),
+      recordedAt:
+        typeof body.recordedAt === 'string' && !Number.isNaN(Date.parse(body.recordedAt))
+          ? body.recordedAt
+          : nowIso,
+      authorLabel: 'Taller ANIDA (Oficial)',
+      audioUrl: audioCheck.url,
+      species: speciesEntries,
+      isOfficial: true,
+    };
+
+    await saveSoundSessionD1(env.DB, session);
+    const soundSessions = await listSoundSessionsD1(env.DB);
+    return jsonResponse({ ok: true, session, soundSessions }, 201);
+  }
+
+  if (action === 'admin-delete-sound-session') {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse({ ok: false, message: 'Clave maestra requerida o inválida.' }, 403);
+    }
+    const id = typeof body.id === 'string' ? body.id.trim() : '';
+    if (!id) {
+      return jsonResponse({ ok: false, message: 'ID de sesión requerido.' }, 400);
+    }
+    await ensureD1Ready(env.DB);
+    await env.DB.prepare(`DELETE FROM sound_sessions WHERE id = ?`).bind(id).run();
+    const soundSessions = await listSoundSessionsD1(env.DB);
+    return jsonResponse({ ok: true, soundSessions });
+  }
+
+  if (action === 'bio-claim') {
+    const plateNumber = normalizePlateNumber(body.plateNumber);
+    if (!plateNumber) {
+      return jsonResponse({ ok: false, message: 'Número de lámina requerido.' }, 400);
+    }
+
+    const [catalog, rawRules] = await Promise.all([
+      getEffectiveCatalogD1(env.DB),
+      getConfigJsonD1<ExpeditionRulesConfig>(env.DB, 'expedition_rules', DEFAULT_EXPEDITION_RULES),
+    ]);
+    const rules = sanitizeExpeditionRules(rawRules);
+    const silentSet = new Set(rules.silentReptilePlates.map(normalizePlateNumber));
+
+    const targetSpecies = catalog.find(
+      (sp) => normalizePlateNumber(sp.plateNumber) === plateNumber
+    );
+    if (!targetSpecies) {
+      return jsonResponse(
+        { ok: false, message: `La lámina ${plateNumber} no existe en el catálogo.` },
+        404
+      );
+    }
+    if (silentSet.has(plateNumber)) {
+      return jsonResponse(
+        {
+          ok: false,
+          silentReptile: true,
+          message:
+            'Los reptiles silenciosos (Láminas 13 y 14) se desbloquean al completar la Expedición Bioacústica y enviar el cierre de Ciencia Ciudadana.',
+        },
+        400
+      );
+    }
+
+    const rawCollector = body.collector as
+      | { name?: string; email?: string; whatsapp?: string }
+      | undefined;
+    const suppliedName = typeof rawCollector?.name === 'string' ? rawCollector.name.trim().slice(0, 120) : '';
+    const suppliedEmail =
+      typeof rawCollector?.email === 'string' ? rawCollector.email.trim().slice(0, 160) : '';
+    const suppliedWhatsapp =
+      typeof rawCollector?.whatsapp === 'string' ? rawCollector.whatsapp.trim().slice(0, 40) : '';
+
+    let albumCode =
+      typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
+    const nowIso = new Date().toISOString();
+    let collector: CollectorRecord;
+
+    if (albumCode) {
+      const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+        .bind(albumCode)
+        .first<Record<string, unknown>>();
+      if (!colRow) {
+        return jsonResponse(
+          { ok: false, message: `No encontramos un álbum registrado con el código "${albumCode}".` },
+          404
+        );
+      }
+      collector = mapDbRowToCollector(colRow);
+      await ensureCollectorExpeditionMapD1(env.DB, collector, catalog, rules);
+    } else {
+      albumCode = generateAlbumCode();
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const exists = await env.DB.prepare(`SELECT album_code FROM collectors WHERE album_code = ?`)
+          .bind(albumCode)
+          .first();
+        if (!exists) break;
+        albumCode = generateAlbumCode();
+      }
+      const expMap = generateExpeditionMap(catalog, rules);
+      const initialName = suppliedName || 'Explorador Bioacústico';
+      await env.DB.prepare(
+        `INSERT INTO collectors (album_code, name, email, whatsapp, pieces_validated, species_names_json, first_origin_category, subsequent_commercial_count, created_at, expedition_map_json, bio_plates_json)
+         VALUES (?, ?, ?, ?, 0, '[]', 'promocional', 0, ?, ?, '[]')`
+      )
+        .bind(
+          albumCode,
+          initialName,
+          suppliedEmail,
+          suppliedWhatsapp,
+          nowIso,
+          JSON.stringify(expMap)
+        )
+        .run();
+
+      collector = {
+        albumCode,
+        name: initialName,
+        email: suppliedEmail,
+        whatsapp: suppliedWhatsapp,
+        piecesValidated: 0,
+        speciesNames: [],
+        firstOriginCategory: 'promocional',
+        subsequentCommercialCount: 0,
+        createdAt: nowIso,
+        expeditionMap: expMap,
+        bioPlates: [],
+      };
+    }
+
+    const createdMs = Date.parse(collector.createdAt);
+    const elapsedMs = Number.isFinite(createdMs) ? Math.max(0, Date.now() - createdMs) : 0;
+    const elapsedDaysExact = elapsedMs / 86400000;
+    if (elapsedDaysExact > rules.maxDays) {
+      return jsonResponse(
+        {
+          ok: false,
+          expired: true,
+          message: 'El plazo de expedición ha cerrado. Puedes iniciar una nueva expedición.',
+        },
+        400
+      );
+    }
+    const remainingDays = Math.max(0, Math.ceil(rules.maxDays - elapsedDaysExact));
+
+    const expMap = await ensureCollectorExpeditionMapD1(env.DB, collector, catalog, rules);
+    const blockEntries: Array<{ key: 'block1' | 'block2' | 'block3' | 'block4'; label: string }> = [
+      { key: 'block1', label: 'Bloque 1' },
+      { key: 'block2', label: 'Bloque 2' },
+      { key: 'block3', label: 'Bloque 3' },
+      { key: 'block4', label: 'Bloque 4' },
+    ];
+
+    let platesToAdd: string[] = [plateNumber];
+    let unlockedBlockName: string | undefined;
+    for (const blk of blockEntries) {
+      if (normalizePlateNumber(expMap.keyPlates[blk.key]) === plateNumber) {
+        platesToAdd = expMap[blk.key].map(normalizePlateNumber).filter((p) => !silentSet.has(p));
+        unlockedBlockName = blk.label;
+        break;
+      }
+    }
+    if (!platesToAdd.includes(plateNumber)) {
+      platesToAdd.push(plateNumber);
+    }
+
+    const bioSet = new Set((collector.bioPlates ?? []).map(normalizePlateNumber).filter(Boolean));
+    let newlyUnlockedCount = 0;
+    for (const p of platesToAdd) {
+      if (!silentSet.has(p) && !bioSet.has(p)) {
+        bioSet.add(p);
+        newlyUnlockedCount += 1;
+      }
+    }
+
+    const platesToAddSet = new Set(platesToAdd);
+    const unlockedSpecies = catalog.filter((sp) =>
+      platesToAddSet.has(normalizePlateNumber(sp.plateNumber))
+    );
+
+    const speciesNames = [...(collector.speciesNames ?? [])];
+    for (const sp of unlockedSpecies) {
+      if (!speciesNames.includes(sp.commonName)) {
+        speciesNames.push(sp.commonName);
+      }
+    }
+
+    const nextName =
+      suppliedName && (!collector.name || collector.name === 'Explorador Bioacústico')
+        ? suppliedName
+        : collector.name;
+    const nextEmail = suppliedEmail || collector.email;
+    const nextWhatsapp = suppliedWhatsapp || collector.whatsapp;
+
+    await env.DB.prepare(
+      `UPDATE collectors SET bio_plates_json = ?, species_names_json = ?, name = ?, email = ?, whatsapp = ? WHERE album_code = ?`
+    )
+      .bind(
+        JSON.stringify(Array.from(bioSet)),
+        JSON.stringify(speciesNames),
+        nextName,
+        nextEmail,
+        nextWhatsapp,
+        albumCode
+      )
+      .run();
+
+    const rawGps = body.gps as { lat?: unknown; lng?: unknown; locality?: unknown } | undefined;
+    if (rawGps) {
+      const lat = Number(rawGps.lat);
+      const lng = Number(rawGps.lng);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        const locality =
+          typeof rawGps.locality === 'string' && rawGps.locality.trim()
+            ? rawGps.locality.trim().slice(0, 120)
+            : 'Corredor Secano Costero';
+        const sightingId = `BIO-${albumCode}-${plateNumber}-${Date.now()}`;
+        await env.DB.prepare(
+          `INSERT INTO sightings (id, species_id, common_name, scientific_name, plate_number, locality, lat, lng, observed_at, notes, source, synced_at, explorer_label, album_code)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'gps', ?, ?, ?)`
+        )
+          .bind(
+            sightingId,
+            targetSpecies.id,
+            targetSpecies.commonName,
+            targetSpecies.scientificName,
+            targetSpecies.plateNumber,
+            locality,
+            lat,
+            lng,
+            nowIso,
+            `Registro bioacústico · Álbum ${albumCode}`,
+            nowIso,
+            nextName || `Álbum ${albumCode}`,
+            albumCode
+          )
+          .run();
+        await setConfigJsonD1(env.DB, 'last_sync_timestamp', nowIso);
+      }
+    }
+
+    return jsonResponse({
+      ok: true,
+      albumCode,
+      unlockedSpecies,
+      newlyUnlockedCount,
+      totalBioCount: bioSet.size,
+      bioPlateNumbers: Array.from(bioSet),
+      ...(unlockedBlockName ? { unlockedBlockName } : {}),
+      remainingDays,
+    });
+  }
+
+  if (action === 'bio-close-science') {
+    const albumCode =
+      typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
+    const originCity =
+      typeof body.originCity === 'string' ? body.originCity.trim().slice(0, 120) : '';
+    const ageRange =
+      typeof body.ageRange === 'string' ? body.ageRange.trim().slice(0, 60) : '';
+    const groupMode =
+      typeof body.groupMode === 'string' ? body.groupMode.trim().slice(0, 60) : '';
+    const testimony =
+      typeof body.testimony === 'string' ? body.testimony.trim().slice(0, 1000) : '';
+
+    if (!albumCode) {
+      return jsonResponse({ ok: false, message: 'Código de álbum ANIDA requerido.' }, 400);
+    }
+    if (!originCity || !ageRange || !groupMode) {
+      return jsonResponse(
+        {
+          ok: false,
+          message: 'Completa tu ciudad de origen, rango etario y modalidad de recorrido.',
+        },
+        400
+      );
+    }
+
+    const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+      .bind(albumCode)
+      .first<Record<string, unknown>>();
+    if (!colRow) {
+      return jsonResponse(
+        { ok: false, message: `No encontramos el álbum "${albumCode}".` },
+        404
+      );
+    }
+    const collector = mapDbRowToCollector(colRow);
+
+    const [catalog, rawRules] = await Promise.all([
+      getEffectiveCatalogD1(env.DB),
+      getConfigJsonD1<ExpeditionRulesConfig>(env.DB, 'expedition_rules', DEFAULT_EXPEDITION_RULES),
+    ]);
+    const rules = sanitizeExpeditionRules(rawRules);
+    const silentSet = new Set(rules.silentReptilePlates.map(normalizePlateNumber));
+    const nonSilentPlates = catalog
+      .map((sp) => normalizePlateNumber(sp.plateNumber))
+      .filter((p) => Boolean(p) && !silentSet.has(p));
+
+    const bioSet = new Set((collector.bioPlates ?? []).map(normalizePlateNumber).filter(Boolean));
+    const missingPlates = nonSilentPlates.filter((p) => !bioSet.has(p));
+    if (missingPlates.length > 0) {
+      return jsonResponse(
+        {
+          ok: false,
+          message: `Aún faltan ${missingPlates.length} láminas por desbloquear antes de cerrar la expedición (${bioSet.size}/${nonSilentPlates.length}).`,
+          missingCount: missingPlates.length,
+          totalBioCount: bioSet.size,
+          requiredCount: nonSilentPlates.length,
+        },
+        400
+      );
+    }
+
+    const createdMs = Date.parse(collector.createdAt);
+    const elapsedMs = Number.isFinite(createdMs) ? Math.max(0, Date.now() - createdMs) : 0;
+    const elapsedDaysExact = elapsedMs / 86400000;
+    if (elapsedDaysExact > rules.maxDays && !collector.completedAt) {
+      return jsonResponse(
+        {
+          ok: false,
+          expired: true,
+          message: 'El plazo de expedición ha cerrado. Puedes iniciar una nueva expedición.',
+        },
+        400
+      );
+    }
+
+    const { elapsedDays, timeLabel } = formatExpeditionTimeLabel(elapsedMs);
+    const { medalRule, medalAwarded } = evaluateExpeditionMedal(elapsedDays, rules, timeLabel);
+    const completedAt = collector.completedAt || new Date().toISOString();
+
+    await env.DB.prepare(
+      `UPDATE collectors
+       SET origin_city = ?, age_range = ?, group_mode = ?, testimony = ?, completed_at = ?, elapsed_days = ?, medal_awarded = ?
+       WHERE album_code = ?`
+    )
+      .bind(
+        originCity,
+        ageRange,
+        groupMode,
+        testimony,
+        completedAt,
+        elapsedDays,
+        medalAwarded,
+        albumCode
+      )
+      .run();
+
+    return jsonResponse({
+      ok: true,
+      albumCode,
+      elapsedDays,
+      timeLabel,
+      medalAwarded,
+      medalRule,
+      magicReturnPath: `/?desbloqueo=LAGARTOS-${albumCode}`,
+    });
+  }
+
+  if (action === 'bio-unlock-reptiles') {
+    const albumCode =
+      typeof body.albumCode === 'string' ? body.albumCode.trim().toUpperCase() : '';
+    if (!albumCode) {
+      return jsonResponse({ ok: false, message: 'Código de álbum ANIDA requerido.' }, 400);
+    }
+
+    const colRow = await env.DB.prepare(`SELECT * FROM collectors WHERE album_code = ?`)
+      .bind(albumCode)
+      .first<Record<string, unknown>>();
+    if (!colRow) {
+      return jsonResponse(
+        { ok: false, message: `No encontramos el álbum "${albumCode}".` },
+        404
+      );
+    }
+    const collector = mapDbRowToCollector(colRow);
+    if (!collector.completedAt) {
+      return jsonResponse(
+        {
+          ok: false,
+          message:
+            'Primero debes completar las 32 láminas bioacústicas y enviar el formulario de Ciencia Ciudadana.',
+        },
+        400
+      );
+    }
+
+    const [catalog, rawRules] = await Promise.all([
+      getEffectiveCatalogD1(env.DB),
+      getConfigJsonD1<ExpeditionRulesConfig>(env.DB, 'expedition_rules', DEFAULT_EXPEDITION_RULES),
+    ]);
+    const rules = sanitizeExpeditionRules(rawRules);
+    const silentSet = new Set(rules.silentReptilePlates.map(normalizePlateNumber));
+    const reptileSpecies = catalog.filter((sp) =>
+      silentSet.has(normalizePlateNumber(sp.plateNumber))
+    );
+
+    const bioSet = new Set((collector.bioPlates ?? []).map(normalizePlateNumber).filter(Boolean));
+    for (const p of silentSet) {
+      bioSet.add(p);
+    }
+    const speciesNames = [...(collector.speciesNames ?? [])];
+    for (const sp of reptileSpecies) {
+      if (!speciesNames.includes(sp.commonName)) {
+        speciesNames.push(sp.commonName);
+      }
+    }
+
+    await env.DB.prepare(
+      `UPDATE collectors SET reptiles_unlocked = 1, bio_plates_json = ?, species_names_json = ? WHERE album_code = ?`
+    )
+      .bind(JSON.stringify(Array.from(bioSet)), JSON.stringify(speciesNames), albumCode)
+      .run();
+
+    const elapsedMs =
+      typeof collector.elapsedDays === 'number' && Number.isFinite(collector.elapsedDays)
+        ? collector.elapsedDays * 86400000
+        : Math.max(0, Date.parse(collector.completedAt) - Date.parse(collector.createdAt));
+    const { elapsedDays, timeLabel } = formatExpeditionTimeLabel(elapsedMs);
+
+    return jsonResponse({
+      ok: true,
+      albumCode,
+      unlockedSpecies: reptileSpecies,
+      bioPlateNumbers: Array.from(bioSet),
+      medalAwarded: collector.medalAwarded || '',
+      elapsedDays,
+      timeLabel,
+    });
   }
 
   if (action === 'admin-record-nfc-write') {

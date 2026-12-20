@@ -4,7 +4,6 @@ import {
   BookOpen,
   Camera,
   CheckCircle2,
-  CloudUpload,
   Download,
   FileAudio,
   FolderOpen,
@@ -15,6 +14,7 @@ import {
   Mic,
   Pause,
   Play,
+  Save,
   Share2,
   SlidersHorizontal,
   Sparkles,
@@ -24,12 +24,11 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  OnlineSoundSessionRecord,
   SoundSessionMoment,
+  SoundSessionSpeciesEntry,
   SpeciesCardData,
 } from '../types/species';
 import {
-  blobToBase64,
   buildGeoSeasonalContext,
   CHILEAN_BIRDNET_COMMON_NAMES,
   encodeMp3Blob,
@@ -37,6 +36,15 @@ import {
   resampleMonoPcmTo48kHz,
   resolveAnidaSpeciesFromBirdNet,
 } from '../utils/bioacousticEngine';
+import {
+  buildLocalAudioFilename,
+  deleteLocalSoundSession,
+  getLocalSoundSession,
+  listLocalSoundSessions,
+  saveLocalSoundSession,
+  triggerLocalBlobDownload,
+  type LocalSoundSessionRecord,
+} from '../utils/localSoundSessions';
 import { useResolvedBirdInfo } from '../utils/birdFieldGuide';
 import { birdCallPlayer } from '../utils/birdCallSynth';
 import type { UserSighting } from '../utils/fieldExports';
@@ -62,6 +70,7 @@ interface EscucharViewProps {
   initialSpeciesKey?: string;
   initialSeekSec?: number | null;
   onAddSighting?: (sighting: UserSighting) => void;
+  onOpenTerritorioSession?: (sessionId: string) => void;
 }
 
 interface SessionSpeciesDetection {
@@ -418,6 +427,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   initialSpeciesKey,
   initialSeekSec,
   onAddSighting,
+  onOpenTerritorioSession,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -425,6 +435,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const workerRef = useRef<Worker | null>(null);
   const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
   const localAudioUrlRef = useRef<string | null>(null);
+  const currentAudioBlobRef = useRef<Blob | null>(null);
   const handledDeepLinkRef = useRef<boolean>(false);
 
   const rafRef = useRef<number | null>(null);
@@ -509,16 +520,76 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const [sessionSpecies, setSessionSpecies] = useState<SessionSpeciesDetection[]>([]);
   const [dismissedCount, setDismissedCount] = useState<number>(0);
 
-  // Online saved session + library state
-  const [activeOnlineSession, setActiveOnlineSession] = useState<OnlineSoundSessionRecord | null>(
+  // Local device saved session + library state (100% on user's phone via IndexedDB)
+  const [activeLocalSession, setActiveLocalSession] = useState<LocalSoundSessionRecord | null>(
     null
   );
-  const [savedSessions, setSavedSessions] = useState<OnlineSoundSessionRecord[]>([]);
+  const [savedSessions, setSavedSessions] = useState<LocalSoundSessionRecord[]>([]);
   const [loadingLibrary, setLoadingLibrary] = useState<boolean>(false);
-  const [savingOnline, setSavingOnline] = useState<boolean>(false);
+  const [savingLocal, setSavingLocal] = useState<boolean>(false);
   const [sessionTitleDraft, setSessionTitleDraft] = useState<string>('');
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [savedToMapKeys, setSavedToMapKeys] = useState<Set<string>>(() => new Set());
+  const [externalAudioUrlInput, setExternalAudioUrlInput] = useState<string>('');
+  const [sharingOnline, setSharingOnline] = useState<boolean>(false);
+  const [onlineSharedId, setOnlineSharedId] = useState<string | null>(null);
+  const [shareOnlineError, setShareOnlineError] = useState<string | null>(null);
+
+  const handlePublishOnlineSession = async () => {
+    setShareOnlineError(null);
+    const rawUrl = externalAudioUrlInput.trim();
+    if (!rawUrl.startsWith('https://')) {
+      setShareOnlineError('El enlace externo debe comenzar estrictamente con https:// (ej. Google Drive, SoundCloud, Dropbox).');
+      return;
+    }
+    setSharingOnline(true);
+    try {
+      const title = activeLocalSession?.title || sessionTitleDraft.trim() || `Grabación en ${geoContext.nearestLocality}`;
+      const albumCode = (() => {
+        try { return localStorage.getItem('anida2_album_code_v1') || ''; } catch { return ''; }
+      })();
+      const durationSec = activeLocalSession?.durationSec || playbackDurationSec || elapsedSec || 15;
+      const species = activeLocalSession?.species || sessionSpecies.map(sp => ({
+        key: sp.key,
+        commonName: sp.commonName,
+        scientificName: sp.scientificName,
+        anidaSpeciesId: sp.anidaSpecies?.id || null,
+        plateNumber: sp.anidaSpecies?.plateNumber || null,
+        bestConfidence: sp.bestConfidence,
+        occurrencePct: sp.occurrencePct,
+        colorHex: sp.colorHex,
+        moments: sp.moments,
+      }));
+
+      const res = await fetch('/api/sightings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'sound_session',
+          audioUrl: rawUrl,
+          title,
+          locality: geoContext.nearestLocality,
+          lat: geoContext.lat,
+          lng: geoContext.lon,
+          week: geoContext.week,
+          durationSec,
+          recordedAt: activeLocalSession?.recordedAt || new Date().toISOString(),
+          albumCode: albumCode || undefined,
+          species,
+        }),
+      });
+      const data = await res.json() as { ok?: boolean; session?: { id: string }; message?: string };
+      if (!res.ok || !data.ok || !data.session) {
+        setShareOnlineError(data.message || 'No se pudo publicar la sesión en el mapa.');
+        return;
+      }
+      setOnlineSharedId(data.session.id);
+    } catch {
+      setShareOnlineError('Error de red al publicar en el mapa territorial.');
+    } finally {
+      setSharingOnline(false);
+    }
+  };
 
   // Merlin Species Profile modal + Official call + 3D Card modal + Photo ID
   const [merlinModalKey, setMerlinModalKey] = useState<string | null>(null);
@@ -608,16 +679,10 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   const refreshSavedLibrary = useCallback(async () => {
     setLoadingLibrary(true);
     try {
-      const res = await fetch('/api/sound-sessions');
-      const data = (await res.json()) as {
-        ok?: boolean;
-        sessions?: OnlineSoundSessionRecord[];
-      };
-      if (res.ok && data.ok && Array.isArray(data.sessions)) {
-        setSavedSessions(data.sessions);
-      }
+      const localRows = await listLocalSoundSessions();
+      setSavedSessions(localRows);
     } catch {
-      // Offline / network quiet ignore
+      // Ignore storage edge cases
     } finally {
       setLoadingLibrary(false);
     }
@@ -627,13 +692,17 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     void refreshSavedLibrary();
   }, [refreshSavedLibrary]);
 
-  const loadOnlineSessionIntoWorkbench = useCallback(
+  const loadLocalSessionIntoWorkbench = useCallback(
     (
-      session: OnlineSoundSessionRecord,
+      session: LocalSoundSessionRecord,
       options?: { openSpeciesKey?: string; seekSec?: number | null }
     ) => {
       revokeLocalAudioUrl();
-      setActiveOnlineSession(session);
+      const url = URL.createObjectURL(session.audioBlob);
+      localAudioUrlRef.current = url;
+      currentAudioBlobRef.current = session.audioBlob;
+      recordedChunksRef.current = [];
+      setActiveLocalSession(session);
       setSessionTitleDraft(session.title);
       setElapsedSec(Math.round(session.durationSec));
       setPlaybackDurationSec(session.durationSec);
@@ -644,7 +713,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
       );
       setIsPlaybackPlaying(false);
       setActivePlayingMomentId(null);
-      setPlaybackSrc(session.audioUrl);
+      setPlaybackSrc(url);
       setSubView('field');
 
       const mapped: SessionSpeciesDetection[] = session.species.map((sp, idx) => {
@@ -686,22 +755,25 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     [revokeLocalAudioUrl, speciesList]
   );
 
-  // Handle shared session deep-link (?session=SND-...&sp=...&t=...)
+  // Handle local session deep-link if present on this device
   useEffect(() => {
     if (!initialSessionId || handledDeepLinkRef.current) return;
     handledDeepLinkRef.current = true;
-    fetch(`/api/sound-sessions/${encodeURIComponent(initialSessionId)}`)
-      .then((r) => r.json())
-      .then((data: { ok?: boolean; session?: OnlineSoundSessionRecord }) => {
-        if (data.ok && data.session) {
-          loadOnlineSessionIntoWorkbench(data.session, {
+    void getLocalSoundSession(initialSessionId)
+      .then((session) => {
+        if (session) {
+          loadLocalSessionIntoWorkbench(session, {
             openSpeciesKey: initialSpeciesKey,
             seekSec: initialSeekSec,
           });
+        } else {
+          setShareFeedback(
+            'Las grabaciones se guardan de forma local en el dispositivo donde fueron capturadas.'
+          );
         }
       })
       .catch(() => {});
-  }, [initialSessionId, initialSpeciesKey, initialSeekSec, loadOnlineSessionIntoWorkbench]);
+  }, [initialSessionId, initialSpeciesKey, initialSeekSec, loadLocalSessionIntoWorkbench]);
 
   const upsertSessionPredictions = useCallback(
     (predictions: BirdNetPredictionItem[], timestampSec: number) => {
@@ -982,6 +1054,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     if (recordedChunksRef.current.length === 0) return;
     revokeLocalAudioUrl();
     const mp3Blob = encodeMp3Blob(recordedChunksRef.current, sampleRateRef.current, 32000, 96);
+    currentAudioBlobRef.current = mp3Blob;
     const url = URL.createObjectURL(mp3Blob);
     localAudioUrlRef.current = url;
     const totalSamples = recordedChunksRef.current.reduce((a, c) => a + c.length, 0);
@@ -1195,11 +1268,12 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     if (!ready) return;
 
     revokeLocalAudioUrl();
+    currentAudioBlobRef.current = null;
     setPlaybackSrc(null);
     setPlaybackCurrentSec(0);
     setPlaybackDurationSec(0);
     setIsPlaybackPlaying(false);
-    setActiveOnlineSession(null);
+    setActiveLocalSession(null);
     setSessionTitleDraft('');
     drawEmptyGrid();
     recordedChunksRef.current = [];
@@ -1260,7 +1334,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     if (listening) stopCapture();
     setMicError(null);
     setShareFeedback(null);
-    setActiveOnlineSession(null);
+    currentAudioBlobRef.current = null;
+    setActiveLocalSession(null);
     setSessionTitleDraft(file.name.replace(/\.[^.]+$/, ''));
 
     const ready = await ensureBirdNetReady();
@@ -1358,27 +1433,30 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     setPaused((prev) => !prev);
   };
 
-  const handleDownloadAudio = () => {
-    if (activeOnlineSession?.audioUrl) {
-      const link = document.createElement('a');
-      link.href = activeOnlineSession.audioUrl;
-      link.download = `${activeOnlineSession.id}.mp3`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      return;
+  const getOrBuildCurrentAudioBlob = useCallback((): Blob | null => {
+    if (currentAudioBlobRef.current && currentAudioBlobRef.current.size > 0) {
+      return currentAudioBlobRef.current;
     }
-    if (recordedChunksRef.current.length === 0) return;
+    if (activeLocalSession?.audioBlob && activeLocalSession.audioBlob.size > 0) {
+      currentAudioBlobRef.current = activeLocalSession.audioBlob;
+      return activeLocalSession.audioBlob;
+    }
+    if (recordedChunksRef.current.length === 0) return null;
     const mp3Blob = encodeMp3Blob(recordedChunksRef.current, sampleRateRef.current, 32000, 96);
-    const ext = mp3Blob.type.includes('wav') ? 'wav' : 'mp3';
-    const url = URL.createObjectURL(mp3Blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ANIDA-campo-${formatClock(elapsedSec).replace(':', '-')}.${ext}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    currentAudioBlobRef.current = mp3Blob;
+    return mp3Blob;
+  }, [activeLocalSession]);
+
+  const handleDownloadAudio = () => {
+    const blob = getOrBuildCurrentAudioBlob();
+    if (!blob) return;
+    const label =
+      activeLocalSession?.title ||
+      sessionTitleDraft.trim() ||
+      `ANIDA-campo-${formatClock(elapsedSec).replace(':', '-')}`;
+    const filename = buildLocalAudioFilename(label, blob);
+    triggerLocalBlobDownload(blob, filename);
+    setShareFeedback('Audio descargado en tu dispositivo.');
   };
 
   // Unified timeline audio controls
@@ -1421,25 +1499,24 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
     setPlaybackCurrentSec(target);
   };
 
-  // Save current recording + all BirdNET species markers online
-  const ensureSavedOnlineSession = useCallback(async (): Promise<OnlineSoundSessionRecord | null> => {
-    if (activeOnlineSession) return activeOnlineSession;
-    if (recordedChunksRef.current.length === 0) return null;
+  // Save current recording + BirdNET species markers 100% locally on the user's phone (IndexedDB)
+  const saveCurrentSessionLocally = useCallback(async (): Promise<LocalSoundSessionRecord | null> => {
+    if (activeLocalSession) return activeLocalSession;
+    const audioBlob = getOrBuildCurrentAudioBlob();
+    if (!audioBlob) return null;
 
-    setSavingOnline(true);
+    setSavingLocal(true);
     setShareFeedback(null);
     try {
-      const mp3Blob = encodeMp3Blob(
-        recordedChunksRef.current,
-        sampleRateRef.current,
-        32000,
-        96
-      );
-      const audioBase64 = await blobToBase64(mp3Blob);
       const totalSamples = recordedChunksRef.current.reduce((a, c) => a + c.length, 0);
       const durationSec = Math.max(
         1,
-        Number((totalSamples / Math.max(1, sampleRateRef.current)).toFixed(1))
+        Number(
+          (
+            playbackDurationSec ||
+            totalSamples / Math.max(1, sampleRateRef.current)
+          ).toFixed(1)
+        )
       );
 
       const defaultTitle =
@@ -1449,81 +1526,82 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
           month: 'short',
         })}`;
 
-      const payload = {
+      const localId = `LOC-${Date.now().toString(36).toUpperCase()}-${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`;
+
+      const mappedSpecies: SoundSessionSpeciesEntry[] = sessionSpecies.map((sp) => ({
+        key: sp.key,
+        commonName: sp.commonName,
+        scientificName: sp.scientificName,
+        anidaSpeciesId: sp.anidaSpecies?.id ?? null,
+        plateNumber: sp.anidaSpecies?.plateNumber ?? null,
+        bestConfidence: sp.bestConfidence,
+        occurrencePct: sp.occurrencePct,
+        colorHex: sp.colorHex,
+        moments: sp.moments,
+      }));
+
+      const saved = await saveLocalSoundSession({
+        id: localId,
         title: defaultTitle,
         locality: geoContext.nearestLocality,
         lat: geoContext.lat,
         lng: geoContext.lon,
         week: geoContext.week,
         durationSec,
-        authorLabel: 'Naturalista de campo ANIDA',
-        audioBase64,
-        audioMimeType: mp3Blob.type || 'audio/mpeg',
-        species: sessionSpecies.map((sp) => ({
-          key: sp.key,
-          commonName: sp.commonName,
-          scientificName: sp.scientificName,
-          anidaSpeciesId: sp.anidaSpecies?.id ?? null,
-          plateNumber: sp.anidaSpecies?.plateNumber ?? null,
-          bestConfidence: sp.bestConfidence,
-          occurrencePct: sp.occurrencePct,
-          colorHex: sp.colorHex,
-          moments: sp.moments,
-        })),
-      };
-
-      const res = await fetch('/api/sound-sessions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        recordedAt: new Date().toISOString(),
+        authorLabel: 'Grabación local en dispositivo',
+        audioBlob,
+        audioMimeType: audioBlob.type || 'audio/mpeg',
+        species: mappedSpecies,
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        message?: string;
-        session?: OnlineSoundSessionRecord;
-      };
-      if (!res.ok || !data.ok || !data.session) {
-        throw new Error(data.message || 'No se pudo guardar en línea.');
-      }
 
-      setActiveOnlineSession(data.session);
-      setPlaybackSrc(data.session.audioUrl);
-      revokeLocalAudioUrl();
-      setSavedSessions((prev) => [data.session!, ...prev.filter((s) => s.id !== data.session!.id)]);
-      setShareFeedback('Sesión guardada en línea con audio y marcas de canto.');
-      return data.session;
+      setActiveLocalSession(saved);
+      setSavedSessions((prev) => [saved, ...prev.filter((s) => s.id !== saved.id)]);
+      setShareFeedback('Grabación guardada en tu dispositivo (100% local, sin subir audio a la nube).');
+      return saved;
     } catch (err) {
       setShareFeedback(
-        err instanceof Error ? err.message : 'Error guardando la sesión en línea.'
+        err instanceof Error ? err.message : 'No se pudo guardar en este dispositivo.'
       );
       return null;
     } finally {
-      setSavingOnline(false);
+      setSavingLocal(false);
     }
   }, [
-    activeOnlineSession,
+    activeLocalSession,
     geoContext,
-    revokeLocalAudioUrl,
+    getOrBuildCurrentAudioBlob,
+    playbackDurationSec,
     sessionSpecies,
     sessionTitleDraft,
   ]);
 
-  const handleShareSessionOrMoment = useCallback(
-    async (focusSpecies?: MerlinModalSpeciesInput, focusMoment?: SoundSessionMoment) => {
-      const saved = await ensureSavedOnlineSession();
-      if (!saved) return;
+  const shareLocalAudioFromDevice = useCallback(
+    async (params: {
+      audioBlob: Blob;
+      title: string;
+      locality: string;
+      durationSec: number;
+      species: Array<{
+        commonName: string;
+        scientificName: string;
+        moments: SoundSessionMoment[];
+      }>;
+      focusSpecies?: MerlinModalSpeciesInput;
+      focusMoment?: SoundSessionMoment;
+    }) => {
+      const baseLabel = params.focusSpecies
+        ? `${params.focusSpecies.commonName}-${params.title}`
+        : params.title;
+      const filename = buildLocalAudioFilename(baseLabel, params.audioBlob);
+      const audioFile = new File([params.audioBlob], filename, {
+        type: params.audioBlob.type || 'audio/mpeg',
+      });
 
-      const url = new URL(window.location.origin);
-      url.searchParams.set('session', saved.id);
-      if (focusSpecies) {
-        url.searchParams.set('sp', focusSpecies.key);
-      }
-      if (focusMoment) {
-        url.searchParams.set('t', focusMoment.timestampSec.toFixed(1));
-      }
-
-      const shareUrl = url.toString();
-      const speciesSummaryLines = saved.species
+      const speciesSummaryLines = params.species
         .slice(0, 8)
         .map(
           (sp) =>
@@ -1531,50 +1609,102 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         )
         .join('\n');
 
-      const shareText = focusSpecies
-        ? focusMoment
-          ? `🎙️ ${focusSpecies.commonName} (${focusSpecies.scientificName}) cantando en ${focusMoment.timeLabel} — ${saved.title}:\n${shareUrl}`
-          : `🎙️ ${focusSpecies.commonName} (${focusSpecies.moments
-              .map((m) => m.timeLabel)
-              .join(', ')}) en ${saved.title}:\n${shareUrl}`
-        : `🎙️ ${saved.title} (${formatClock(saved.durationSec)})\n${
-            speciesSummaryLines ? `${speciesSummaryLines}\n` : ''
-          }${shareUrl}`;
+      const shareTitle = params.focusSpecies
+        ? `${params.focusSpecies.commonName} · ${params.title}`
+        : params.title;
 
-      if (navigator.share) {
+      const shareText = params.focusSpecies
+        ? params.focusMoment
+          ? `🎙️ ${params.focusSpecies.commonName} (${params.focusSpecies.scientificName}) cantando en ${params.focusMoment.timeLabel} — ${params.title} (${params.locality})`
+          : `🎙️ ${params.focusSpecies.commonName} (${params.focusSpecies.moments
+              .map((m) => m.timeLabel)
+              .join(', ')}) — ${params.title} (${params.locality})`
+        : `🎙️ ${params.title} (${formatClock(params.durationSec)} · ${params.locality})${
+            speciesSummaryLines ? `\n${speciesSummaryLines}` : ''
+          }`;
+
+      const navWithShare = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+
+      if (typeof navigator.share === 'function') {
         try {
+          if (navWithShare.canShare?.({ files: [audioFile] })) {
+            await navigator.share({
+              title: shareTitle,
+              text: shareText,
+              files: [audioFile],
+            });
+            setShareFeedback('Audio compartido directamente desde tu dispositivo.');
+            return;
+          }
+
+          triggerLocalBlobDownload(params.audioBlob, filename);
           await navigator.share({
-            title: focusSpecies
-              ? `${focusSpecies.commonName} · ${saved.title}`
-              : saved.title,
+            title: shareTitle,
             text: shareText,
-            url: shareUrl,
           });
-          setShareFeedback('Audio y marcas listos para compartir.');
+          setShareFeedback('Audio descargado en tu dispositivo y detalle compartido.');
           return;
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') return;
         }
       }
 
+      triggerLocalBlobDownload(params.audioBlob, filename);
       try {
         await navigator.clipboard.writeText(shareText);
-        setShareFeedback('Enlace con audio y momentos de canto copiado al portapapeles.');
+        setShareFeedback('Audio descargado en tu dispositivo y marcas copiadas al portapapeles.');
       } catch {
-        setShareFeedback(shareUrl);
+        setShareFeedback('Audio descargado en tu dispositivo.');
       }
     },
-    [ensureSavedOnlineSession]
+    []
+  );
+
+  const handleShareSessionOrMoment = useCallback(
+    async (focusSpecies?: MerlinModalSpeciesInput, focusMoment?: SoundSessionMoment) => {
+      const audioBlob = getOrBuildCurrentAudioBlob();
+      if (!audioBlob) return;
+
+      const title =
+        activeLocalSession?.title ||
+        sessionTitleDraft.trim() ||
+        `${geoContext.nearestLocality} · ${new Date().toLocaleDateString('es-CL', {
+          day: '2-digit',
+          month: 'short',
+        })}`;
+      const locality = activeLocalSession?.locality || geoContext.nearestLocality;
+      const durationSec = Math.max(
+        1,
+        Math.round(activeLocalSession?.durationSec || playbackDurationSec || elapsedSec)
+      );
+
+      await shareLocalAudioFromDevice({
+        audioBlob,
+        title,
+        locality,
+        durationSec,
+        species: sessionSpecies,
+        focusSpecies,
+        focusMoment,
+      });
+    },
+    [
+      activeLocalSession,
+      elapsedSec,
+      geoContext.nearestLocality,
+      getOrBuildCurrentAudioBlob,
+      playbackDurationSec,
+      sessionSpecies,
+      sessionTitleDraft,
+      shareLocalAudioFromDevice,
+    ]
   );
 
   const handleSaveSpeciesToMap = useCallback(
     async (det: SessionSpeciesDetection) => {
       if (savedToMapKeys.has(det.key)) return;
-      let linkedSessionId = activeOnlineSession?.id;
-      if (!linkedSessionId && recordedChunksRef.current.length > 0 && !listening) {
-        const saved = await ensureSavedOnlineSession();
-        if (saved) linkedSessionId = saved.id;
-      }
 
       const newSighting: UserSighting = {
         id: `bio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1590,7 +1720,6 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
           det.moments.length
         } ${det.moments.length === 1 ? 'canto' : 'cantos'}`,
         source: coords ? 'gps' : 'manual',
-        soundSessionId: linkedSessionId,
         synced: false,
       };
 
@@ -1614,33 +1743,28 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
       );
     },
     [
-      activeOnlineSession?.id,
       coords,
-      ensureSavedOnlineSession,
       geoContext.lat,
       geoContext.lon,
       geoContext.nearestLocality,
-      listening,
       onAddSighting,
       savedToMapKeys,
     ]
   );
 
-  const handleDeleteOnlineSession = async (id: string) => {
+  const handleDeleteLocalSession = async (id: string) => {
     try {
-      const res = await fetch(`/api/sound-sessions/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-      if (res.ok) {
-        setSavedSessions((prev) => prev.filter((s) => s.id !== id));
-        if (activeOnlineSession?.id === id) {
-          setActiveOnlineSession(null);
-          setPlaybackSrc(null);
-          setSessionSpecies([]);
-        }
+      await deleteLocalSoundSession(id);
+      setSavedSessions((prev) => prev.filter((s) => s.id !== id));
+      if (activeLocalSession?.id === id) {
+        revokeLocalAudioUrl();
+        currentAudioBlobRef.current = null;
+        setActiveLocalSession(null);
+        setPlaybackSrc(null);
+        setSessionSpecies([]);
       }
     } catch {
-      // Ignore network errors
+      // Ignore storage edge cases
     }
   };
 
@@ -1749,7 +1873,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
   );
 
   const recordedDurationSec = recordedSamples / Math.max(1, sampleRateRef.current);
-  const canSaveOrDownload = !listening && (recordedDurationSec >= 0.4 || Boolean(activeOnlineSession));
+  const canSaveOrDownload = !listening && (recordedDurationSec >= 0.4 || Boolean(activeLocalSession) || Boolean(playbackSrc));
 
   // Flatten all moments across species for timeline ticks
   const allTimelineMoments = useMemo(
@@ -1767,11 +1891,12 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
 
   return (
     <section className="mx-auto max-w-4xl space-y-4 pb-8" aria-labelledby="escuchar-heading">
-      {/* Unified Audio element for local/online recording playback */}
+      {/* Unified Audio element for local recording playback on device */}
       <audio
         ref={playbackAudioRef}
         src={playbackSrc ?? undefined}
         preload="metadata"
+        playsInline
         onPlay={() => setIsPlaybackPlaying(true)}
         onPause={() => {
           setIsPlaybackPlaying(false);
@@ -1863,11 +1988,11 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
       </div>
 
       {subView === 'library' ? (
-        /* Online Saved Sound Sessions Library */
+        /* Local Device Saved Sound Sessions Library */
         <div className="rounded-2xl border border-[#e2dac8] bg-[#fffdf9] p-4 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif-editorial text-2xl font-bold text-[#1b362d]">
-              Grabaciones guardadas online
+              Grabaciones en este dispositivo
             </h2>
             {loadingLibrary && (
               <Loader2 className="h-4 w-4 animate-spin text-[#8c5a3c]" aria-hidden="true" />
@@ -1888,7 +2013,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   >
                     <button
                       type="button"
-                      onClick={() => loadOnlineSessionIntoWorkbench(sess)}
+                      onClick={() => loadLocalSessionIntoWorkbench(sess)}
                       className="min-w-0 flex-1 text-left"
                     >
                       <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#1b362d]/65">
@@ -1911,7 +2036,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => loadOnlineSessionIntoWorkbench(sess)}
+                        onClick={() => loadLocalSessionIntoWorkbench(sess)}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1b362d] px-3.5 py-2 text-xs font-semibold text-[#fffdf9] hover:bg-[#24463b]"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" />
@@ -1920,23 +2045,31 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={async () => {
-                          loadOnlineSessionIntoWorkbench(sess);
-                          const url = new URL(window.location.origin);
-                          url.searchParams.set('session', sess.id);
-                          try {
-                            if (navigator.share) {
-                              await navigator.share({
-                                title: sess.title,
-                                url: url.toString(),
-                              });
-                            } else {
-                              await navigator.clipboard.writeText(url.toString());
-                              setShareFeedback('Enlace copiado al portapapeles.');
-                            }
-                          } catch {
-                            // Ignore abort
-                          }
+                        onClick={() => {
+                          triggerLocalBlobDownload(
+                            sess.audioBlob,
+                            buildLocalAudioFilename(sess.title, sess.audioBlob)
+                          );
+                          setShareFeedback('Audio descargado en tu dispositivo.');
+                        }}
+                        aria-label={`Descargar audio ${sess.title}`}
+                        title={`Descargar audio ${sess.title}`}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d] hover:border-[#c8a642]"
+                      >
+                        <Download className="h-4 w-4 text-[#8c5a3c]" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadLocalSessionIntoWorkbench(sess);
+                          void shareLocalAudioFromDevice({
+                            audioBlob: sess.audioBlob,
+                            title: sess.title,
+                            locality: sess.locality,
+                            durationSec: sess.durationSec,
+                            species: sess.species,
+                          });
                         }}
                         aria-label={`Compartir ${sess.title}`}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#f7f4eb] text-[#1b362d] hover:border-[#c8a642]"
@@ -1946,7 +2079,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => void handleDeleteOnlineSession(sess.id)}
+                        onClick={() => void handleDeleteLocalSession(sess.id)}
                         aria-label={`Borrar ${sess.title}`}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d]/65 hover:border-[#8c5a3c] hover:text-[#8c5a3c]"
                       >
@@ -1959,7 +2092,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
             </div>
           ) : (
             <div className="py-10 text-center text-xs text-[#1b362d]/60">
-              Aún no hay sesiones guardadas online. Graba un canto y toca “Guardar online”.
+              Aún no hay grabaciones guardadas en este dispositivo. Graba un canto y toca “Guardar en dispositivo”.
             </div>
           )}
         </div>
@@ -1994,8 +2127,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   <Globe className="h-3.5 w-3.5 shrink-0 text-[#8c5a3c]" aria-hidden="true" />
                 )}
                 <span>
-                  {activeOnlineSession
-                    ? activeOnlineSession.locality
+                  {activeLocalSession
+                    ? activeLocalSession.locality
                     : territorialFilter
                       ? `Aves de Chile (${geoContext.nearestLocality})`
                       : 'Sin límite geográfico'}
@@ -2003,8 +2136,8 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
               </button>
 
               <span className="truncate text-xs text-[#1b362d]/65">
-                {activeOnlineSession
-                  ? activeOnlineSession.title
+                {activeLocalSession
+                  ? activeLocalSession.title
                   : territorialFilter
                     ? `Sem. ${geoContext.week}${
                         expectedLocalCount !== null ? ` · ${expectedLocalCount} aves en Chile` : ''
@@ -2013,9 +2146,9 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
               </span>
             </div>
 
-            {activeOnlineSession && (
-              <span className="text-[11px] font-semibold text-[#8c5a3c]">
-                Sesión online
+            {activeLocalSession && (
+              <span className="text-[11px] font-semibold text-[#1b362d]">
+                En tu dispositivo
               </span>
             )}
           </div>
@@ -2287,9 +2420,9 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                 </div>
               </div>
 
-              {/* Save Online & Share Row */}
+              {/* Local Device Save, Download & Direct Share Row */}
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#e2dac8] pt-2.5">
-                {!activeOnlineSession && (
+                {!activeLocalSession && (
                   <input
                     type="text"
                     value={sessionTitleDraft}
@@ -2299,30 +2432,44 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
                   />
                 )}
 
-                {!activeOnlineSession && (
+                {!activeLocalSession ? (
                   <button
                     type="button"
-                    disabled={savingOnline}
-                    onClick={() => void ensureSavedOnlineSession()}
+                    disabled={savingLocal}
+                    onClick={() => void saveCurrentSessionLocally()}
                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1b362d] px-3.5 py-1.5 text-xs font-semibold text-[#fffdf9] hover:bg-[#24463b] disabled:opacity-50 whitespace-nowrap"
                   >
-                    {savingOnline ? (
+                    {savingLocal ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : (
-                      <CloudUpload className="h-3.5 w-3.5 text-[#c8a642]" aria-hidden="true" />
+                      <Save className="h-3.5 w-3.5 text-[#c8a642]" aria-hidden="true" />
                     )}
-                    <span>{savingOnline ? 'Guardando...' : 'Guardar online'}</span>
+                    <span>{savingLocal ? 'Guardando...' : 'Guardar en dispositivo'}</span>
                   </button>
+                ) : (
+                  <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#1b362d]/20 bg-[#fffdf9] px-3 py-1.5 text-xs font-semibold text-[#1b362d]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2f6d52]" aria-hidden="true" />
+                    <span>Guardada en tu dispositivo</span>
+                  </span>
                 )}
 
                 <button
                   type="button"
-                  disabled={savingOnline}
+                  onClick={handleDownloadAudio}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#e2dac8] bg-[#fffdf9] px-3 py-1.5 text-xs font-semibold text-[#1b362d] hover:border-[#c8a642] whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#8c5a3c]" aria-hidden="true" />
+                  <span>Descargar audio</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={savingLocal}
                   onClick={() => void handleShareSessionOrMoment()}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#8c5a3c] px-3.5 py-1.5 text-xs font-semibold text-[#fffdf9] hover:bg-[#774b31] disabled:opacity-50 whitespace-nowrap"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Compartir audio y marcas</span>
+                  <span>Compartir audio</span>
                 </button>
               </div>
             </div>
@@ -2332,6 +2479,53 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
             <p className="mt-2.5 rounded-xl border border-[#1b362d]/20 bg-[#1b362d]/8 px-3 py-2 text-xs font-medium text-[#1b362d]">
               {shareFeedback}
             </p>
+          )}
+
+          {(Boolean(playbackSrc) || Boolean(activeLocalSession)) && (
+            <div className="mt-3 rounded-xl border border-[#c8a642]/50 bg-[#fffdf9] p-3.5 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#1b362d]">
+                <Globe className="h-4 w-4 text-[#c8a642]" aria-hidden="true" />
+                <span>Compartir sesión en el mapa territorial</span>
+              </div>
+              <p className="text-[11px] text-[#1b362d]/70">
+                Pega un enlace externo <code className="font-mono">https://</code> donde hayas alojado tu grabación (ej. Google Drive, SoundCloud, Internet Archive o Dropbox). 0 bytes consumidos en R2.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="url"
+                  value={externalAudioUrlInput}
+                  onChange={(e) => setExternalAudioUrlInput(e.target.value)}
+                  placeholder="https://soundcloud.com/... o enlace .mp3 directo"
+                  className="min-h-[38px] flex-1 rounded-lg border border-[#e2dac8] bg-[#f7f4eb]/40 px-3 font-mono text-xs text-[#1b362d] placeholder:text-[#1b362d]/45 focus:border-[#c8a642] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={sharingOnline}
+                  onClick={() => void handlePublishOnlineSession()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1b362d] px-4 py-1.5 text-xs font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-50 whitespace-nowrap"
+                >
+                  {sharingOnline ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe className="h-3.5 w-3.5 text-[#c8a642]" />}
+                  <span>{sharingOnline ? 'Publicando...' : 'Publicar en Mapa'}</span>
+                </button>
+              </div>
+              {shareOnlineError && (
+                <p className="text-xs font-semibold text-[#9f2d2d]">{shareOnlineError}</p>
+              )}
+              {onlineSharedId && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2d574a]/30 bg-[#eef5f0] p-2 text-xs text-[#1b362d]">
+                  <span className="font-semibold">¡Sesión publicada exitosamente en el mapa territorial!</span>
+                  {onOpenTerritorioSession && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTerritorioSession(onlineSharedId)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#1b362d] px-3 py-1 font-semibold text-[#fffdf9] hover:bg-[#24473c]"
+                    >
+                      <span>Ver en el mapa territorial</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {micError && (
@@ -2634,7 +2828,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         <MerlinSpeciesModal
           entry={activeMerlinEntry}
           playingMomentId={activePlayingMomentId}
-          savingForShare={savingOnline}
+          savingForShare={savingLocal}
           shareFeedback={shareFeedback}
           isAnidaUnlocked={
             activeMerlinEntry.anidaSpecies
@@ -2673,7 +2867,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
         />
       )}
 
-      {/* Viral Field Postcard + Environment Photo Modal */}
+      {/* Viral Field Postcard + Environment Photo Modal (100% client-side, no cloud audio upload) */}
       {postcardSpecies && (
         <FieldPostcardModal
           species={postcardSpecies.anidaSpecies}
@@ -2690,18 +2884,6 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
           coordsLabel={`${Math.abs(geoContext.lat).toFixed(4)}°S · ${Math.abs(geoContext.lon).toFixed(4)}°O`}
           detectionSource="bioacoustic"
           confidencePct={postcardSpecies.bestConfidence}
-          onPrepareShareUrl={async () => {
-            if (!canSaveOrDownload) return null;
-            const saved = await ensureSavedOnlineSession();
-            if (!saved) return null;
-            const url = new URL(window.location.origin);
-            url.searchParams.set('session', saved.id);
-            url.searchParams.set('sp', postcardSpecies.key);
-            if (postcardSpecies.moments[0]) {
-              url.searchParams.set('t', postcardSpecies.moments[0].timestampSec.toFixed(1));
-            }
-            return url.toString();
-          }}
           onClose={() => setPostcardSpecies(null)}
         />
       )}

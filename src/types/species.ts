@@ -169,6 +169,35 @@ export interface NfcWorkshopSecurityConfig {
   updatedAt?: string;
 }
 
+export interface ExpeditionMedalRule {
+  id: string;
+  maxDays: number;
+  name: string;
+  subtitle: string;
+}
+
+export interface ExpeditionRulesConfig {
+  maxDays: number;
+  silentReptilePlates: string[];
+  candidateKeyPlates: string[];
+  medals: ExpeditionMedalRule[];
+}
+
+export interface ExpeditionMapConfig {
+  block1: string[];
+  block2: string[];
+  block3: string[];
+  block4: string[];
+  keyPlates: {
+    block1: string;
+    block2: string;
+    block3: string;
+    block4: string;
+  };
+  allKeyPlates: string[];
+  generatedAt: string;
+}
+
 export interface CollectorRecord {
   albumCode: string;
   name: string;
@@ -179,6 +208,53 @@ export interface CollectorRecord {
   firstOriginCategory: LotCategory;
   subsequentCommercialCount: number;
   createdAt: string;
+  expeditionMap?: ExpeditionMapConfig | null;
+  bioPlates?: string[];
+  originCity?: string;
+  ageRange?: string;
+  groupMode?: string;
+  testimony?: string;
+  completedAt?: string;
+  elapsedDays?: number;
+  medalAwarded?: string;
+  reptilesUnlocked?: boolean;
+}
+
+export interface BioClaimResponse {
+  ok: boolean;
+  expired?: boolean;
+  silentReptile?: boolean;
+  message?: string;
+  albumCode?: string;
+  unlockedSpecies?: SpeciesCardData[];
+  newlyUnlockedCount?: number;
+  totalBioCount?: number;
+  unlockedBlockName?: string;
+  remainingDays?: number;
+  bioPlateNumbers?: string[];
+}
+
+export interface BioCloseScienceResponse {
+  ok: boolean;
+  expired?: boolean;
+  message?: string;
+  albumCode?: string;
+  elapsedDays?: number;
+  timeLabel?: string;
+  medalAwarded?: string;
+  medalRule?: ExpeditionMedalRule;
+  magicReturnPath?: string;
+}
+
+export interface BioUnlockReptilesResponse {
+  ok: boolean;
+  message?: string;
+  albumCode?: string;
+  unlockedSpecies?: SpeciesCardData[];
+  bioPlateNumbers?: string[];
+  medalAwarded?: string;
+  timeLabel?: string;
+  elapsedDays?: number;
 }
 
 export interface WorkshopContactConfig {
@@ -235,5 +311,7 @@ export interface OnlineSoundSessionRecord {
   authorLabel: string;
   audioUrl: string;
   species: SoundSessionSpeciesEntry[];
+  albumCode?: string;
+  isOfficial?: boolean;
 }
 

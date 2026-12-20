@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Clock,
   KeyRound,
   LayoutGrid,
   Map as MapIcon,
   Mic,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { AdminModal, type SpeciesLayoutPatch } from './components/AdminModal';
@@ -24,12 +27,15 @@ import { ZoomModal } from './components/ZoomModal';
 import { INITIAL_SPECIES } from './data/initialSpecies';
 import type {
   AlbumApiResponse,
+  BioClaimResponse,
+  BioCloseScienceResponse,
+  BioUnlockReptilesResponse,
   SpeciesCardData,
   TokenInspectResponse,
-  UnlockApiResponse,
   WorkshopContactConfig,
 } from './types/species';
 import { birdCallPlayer } from './utils/birdCallSynth';
+import type { CapturedCorridorGps } from './utils/corridorGps';
 import type { UserSighting } from './utils/fieldExports';
 
 type ActiveTab = 'album' | 'escuchar' | 'territorio';
@@ -93,7 +99,30 @@ const STORAGE_ALBUM_CODE_KEY = 'anida2_album_code_v1';
 const STORAGE_ALBUM_MODE_KEY = 'anida2_album_view_mode_v1';
 const STORAGE_LAYOUT_OVERRIDES_KEY = 'anida2_svg_layout_overrides_v1';
 const STORAGE_SIGHTINGS_KEY = 'anida2_user_sightings_v1';
+const STORAGE_EXPEDITION_STATUS_KEY = 'anida2_expedition_status_v1';
 const TOTAL_ARCHIVE_SPECIES_COUNT = 34;
+
+interface ExpeditionLocalStatus {
+  albumCode: string;
+  completedAt?: string;
+  elapsedDays?: number;
+  timeLabel?: string;
+  medalAwarded?: string;
+  reptilesUnlocked?: boolean;
+  scienceResponse?: BioCloseScienceResponse;
+}
+
+function loadExpeditionStatus(): ExpeditionLocalStatus | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_EXPEDITION_STATUS_KEY);
+    if (raw) {
+      return JSON.parse(raw) as ExpeditionLocalStatus;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
 
 function loadSavedSightings(): UserSighting[] {
   try {
@@ -111,16 +140,26 @@ function loadSavedSightings(): UserSighting[] {
 function loadUnlockedIds(): Set<string> {
   try {
     const raw = localStorage.getItem(STORAGE_UNLOCKED_IDS_KEY);
+    const savedAlbumCode = localStorage.getItem(STORAGE_ALBUM_CODE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as string[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
+        // Si el único elemento guardado era el default legado ANIDA-01 sin código de álbum, se limpia
+        if (!savedAlbumCode && parsed.length === 1 && parsed[0] === 'ANIDA-01') {
+          try {
+            localStorage.removeItem(STORAGE_UNLOCKED_IDS_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+          return new Set<string>();
+        }
         return new Set(parsed);
       }
     }
   } catch {
     // Ignore storage errors
   }
-  return new Set(['ANIDA-01']);
+  return new Set<string>();
 }
 
 function clearStaleLocalCatalogCaches(): void {
@@ -185,7 +224,7 @@ export default function App() {
   // Modals
   const [zoomSpecies, setZoomSpecies] = useState<SpeciesCardData | null>(null);
   const [unlockOpen, setUnlockOpen] = useState<boolean>(false);
-  const [unlockInitialMode, setUnlockInitialMode] = useState<'unlock' | 'recover'>('unlock');
+  const [unlockInitialMode, setUnlockInitialMode] = useState<'unlock' | 'recover' | 'science'>('unlock');
   const [unlockTargetSpecies, setUnlockTargetSpecies] = useState<SpeciesCardData | null>(null);
   const [urlToken, setUrlToken] = useState<string>('');
   const [urlPin, setUrlPin] = useState<string>('');
@@ -199,11 +238,23 @@ export default function App() {
   const [sharedSightingId, setSharedSightingId] = useState<string>('');
   const [sharedTerritorioSessionId, setSharedTerritorioSessionId] = useState<string>('');
 
+  // Expedition Bioacústica state & reptile unlock celebration modal
+  const [expeditionStatus, setExpeditionStatus] = useState<ExpeditionLocalStatus | null>(() =>
+    loadExpeditionStatus()
+  );
+  const [reptileCelebration, setReptileCelebration] = useState<{
+    albumCode: string;
+    unlockedSpecies: SpeciesCardData[];
+    medalAwarded: string;
+    timeLabel: string;
+  } | null>(null);
+
   // Temporary 3-minute preview for ANIDA cards discovered by bioacoustics
   const [tempPreview, setTempPreview] = useState<{
     species: SpeciesCardData;
     remainingSec: number;
   } | null>(null);
+  const [tempPreviewPaused, setTempPreviewPaused] = useState<boolean>(false);
   const [exhaustedTempPreviewIds, setExhaustedTempPreviewIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -216,6 +267,7 @@ export default function App() {
   const colophonTimer = useRef<number | null>(null);
   const logoHoldTimer = useRef<number | null>(null);
   const handledUrlEspecieRef = useRef<boolean>(false);
+  const handledDesbloqueoRef = useRef<string | null>(null);
   const bootSearchRef = useRef<string>(
     typeof window !== 'undefined'
       ? window.__ANIDA_BOOT_SEARCH__ ?? window.location.search ?? ''
@@ -232,16 +284,43 @@ export default function App() {
     }, 4500);
   }, []);
 
-  const handleAlbumCodeAssigned = useCallback((nextCode: string) => {
-    const cleaned = nextCode.trim().toUpperCase();
-    if (!cleaned) return;
-    setAlbumCode(cleaned);
+  const persistExpeditionStatus = useCallback((next: ExpeditionLocalStatus | null) => {
+    setExpeditionStatus(next);
     try {
-      localStorage.setItem(STORAGE_ALBUM_CODE_KEY, cleaned);
+      if (next) {
+        localStorage.setItem(STORAGE_EXPEDITION_STATUS_KEY, JSON.stringify(next));
+      } else {
+        localStorage.removeItem(STORAGE_EXPEDITION_STATUS_KEY);
+      }
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  const handleAlbumCodeAssigned = useCallback(
+    (nextCode: string) => {
+      const cleaned = nextCode.trim().toUpperCase();
+      if (!cleaned) return;
+      setAlbumCode(cleaned);
+      try {
+        localStorage.setItem(STORAGE_ALBUM_CODE_KEY, cleaned);
+      } catch {
+        // Ignore storage errors
+      }
+      setExpeditionStatus((prev) => {
+        if (prev && prev.albumCode !== cleaned) {
+          try {
+            localStorage.removeItem(STORAGE_EXPEDITION_STATUS_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+          return null;
+        }
+        return prev;
+      });
+    },
+    []
+  );
 
   const applyUnlockedSpecies = useCallback(
     (unlockedSpecies: SpeciesCardData[], message: string, nextAlbumCode?: string) => {
@@ -365,6 +444,15 @@ export default function App() {
       if (!cancelled) setCatalogLoading(false);
     });
 
+    void fetch('/api?action=contact-config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; contact?: WorkshopContactConfig } | null) => {
+        if (!cancelled && data?.ok && data.contact) {
+          setWorkshopContact(data.contact);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
@@ -453,6 +541,7 @@ export default function App() {
 
   useEffect(() => {
     if (!tempPreview || !zoomSpecies || zoomSpecies.id !== tempPreview.species.id) return;
+    if (tempPreviewPaused) return;
     if (tempPreview.remainingSec <= 0) {
       handleExpireTempPreview(tempPreview.species);
       return;
@@ -466,7 +555,7 @@ export default function App() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [tempPreview, zoomSpecies, handleExpireTempPreview]);
+  }, [tempPreview, tempPreviewPaused, zoomSpecies, handleExpireTempPreview]);
 
   useEffect(() => {
     const checkHiddenAndUnlockParams = async () => {
@@ -507,20 +596,91 @@ export default function App() {
         }
       }
 
+      const rawDesbloqueo = (params.get('desbloqueo') ?? '').trim().toUpperCase();
       const rawCode = (params.get('code') ?? params.get('token') ?? '').trim().toUpperCase();
       const rawPin = (params.get('pin') ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-      // Ensure sensitive NFC/QR query parameters are completely stripped from address bar & history
+      // Ensure sensitive NFC/QR or magic return query parameters are completely stripped from address bar & history
       if (
+        rawDesbloqueo ||
         rawCode ||
         rawPin ||
         params.has('especie') ||
+        params.has('desbloqueo') ||
         window.location.search.includes('token=') ||
         window.location.search.includes('code=')
       ) {
         window.__ANIDA_BOOT_SEARCH__ = undefined;
         const preservedHash = window.location.hash === '#admin' ? '#admin' : '';
         window.history.replaceState(null, '', `${window.location.pathname}${preservedHash}`);
+      }
+
+      if (rawDesbloqueo.startsWith('LAGARTOS-')) {
+        const reptileAlbumCode = rawDesbloqueo.slice('LAGARTOS-'.length).trim();
+        bootSearchRef.current = '';
+        if (reptileAlbumCode && handledDesbloqueoRef.current !== reptileAlbumCode) {
+          handledDesbloqueoRef.current = reptileAlbumCode;
+          try {
+            const unlockRes = await fetch('/api?action=bio-unlock-reptiles', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ albumCode: reptileAlbumCode }),
+            });
+            const unlockData = (await unlockRes.json()) as BioUnlockReptilesResponse;
+            if (unlockRes.ok && unlockData.ok) {
+              const targetCode = unlockData.albumCode || reptileAlbumCode;
+              let allRestoredSpecies = unlockData.unlockedSpecies ?? [];
+
+              try {
+                const recRes = await fetch('/api?action=recover-album', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ albumCode: targetCode }),
+                });
+                const recData = (await recRes.json()) as {
+                  ok?: boolean;
+                  unlockedSpecies?: SpeciesCardData[];
+                };
+                if (recRes.ok && recData.ok && Array.isArray(recData.unlockedSpecies)) {
+                  const merged = new Map<string, SpeciesCardData>();
+                  recData.unlockedSpecies.forEach((sp) => merged.set(sp.id, sp));
+                  allRestoredSpecies.forEach((sp) => merged.set(sp.id, sp));
+                  allRestoredSpecies = Array.from(merged.values());
+                }
+              } catch {
+                // Keep reptile species if offline
+              }
+
+              applyUnlockedSpecies(
+                allRestoredSpecies,
+                '¡Expedición completa 34/34! Desbloqueaste al Lagarto Llorón (13) y al Lagarto Nítido (14).',
+                targetCode
+              );
+              persistExpeditionStatus({
+                albumCode: targetCode,
+                completedAt: new Date().toISOString(),
+                elapsedDays: unlockData.elapsedDays,
+                timeLabel: unlockData.timeLabel,
+                medalAwarded: unlockData.medalAwarded,
+                reptilesUnlocked: true,
+              });
+              setReptileCelebration({
+                albumCode: targetCode,
+                unlockedSpecies: unlockData.unlockedSpecies ?? [],
+                medalAwarded: unlockData.medalAwarded || 'Medalla de Expedición ANIDA',
+                timeLabel: unlockData.timeLabel || '',
+              });
+              setActiveTab('album');
+            } else {
+              showToast(
+                unlockData.message ||
+                  'No pudimos desbloquear los reptiles silenciosos. Verifica tu código de álbum.'
+              );
+            }
+          } catch {
+            showToast('Sin conexión con el servidor para validar el desbloqueo de reptiles.');
+          }
+        }
       }
 
       if (rawCode) {
@@ -589,7 +749,7 @@ export default function App() {
       window.removeEventListener('keydown', handleKeyDown);
       birdCallPlayer.stop();
     };
-  }, [applyUnlockedSpecies]);
+  }, [applyUnlockedSpecies, persistExpeditionStatus, showToast]);
 
   // Handle ?especie=... QR / NFC deep-link parameter once catalog is available
   useEffect(() => {
@@ -648,7 +808,7 @@ export default function App() {
   };
 
   const handleRequestUnlock = useCallback(
-    (species?: SpeciesCardData | null, mode: 'unlock' | 'recover' = 'unlock') => {
+    (species?: SpeciesCardData | null, mode: 'unlock' | 'recover' | 'science' = 'unlock') => {
       setUnlockTargetSpecies(species ?? null);
       setUnlockInitialMode(mode);
       setUrlToken('');
@@ -945,6 +1105,45 @@ export default function App() {
     });
   }, []);
 
+  const handleBioClaimSuccess = useCallback(
+    ({
+      response,
+      gps,
+    }: {
+      response: BioClaimResponse;
+      gps: CapturedCorridorGps | null;
+    }) => {
+      const unlocked = response.unlockedSpecies ?? [];
+      unlocked.forEach((sp) => tempRemainingMapRef.current.delete(sp.id));
+      setTempPreview(null);
+      setTempPreviewPaused(false);
+
+      const toastMsg = response.unlockedBlockName
+        ? `¡Ave Llave! Desbloqueaste ${response.unlockedBlockName} (${unlocked.length} láminas) · Álbum ${response.albumCode}`
+        : `Hallazgo guardado en tu Álbum ${response.albumCode} (${response.totalBioCount ?? unlocked.length}/32 voces).`;
+
+      applyUnlockedSpecies(unlocked, toastMsg, response.albumCode);
+
+      if (gps && zoomSpecies) {
+        handleAddSighting({
+          id: `BIO-${response.albumCode || 'ALBUM'}-${zoomSpecies.plateNumber}-${Date.now()}`,
+          speciesId: zoomSpecies.id,
+          commonName: zoomSpecies.commonName,
+          scientificName: zoomSpecies.scientificName,
+          plateNumber: zoomSpecies.plateNumber,
+          locality: gps.locality,
+          lat: gps.lat,
+          lng: gps.lng,
+          observedAt: new Date().toISOString(),
+          notes: `Registro bioacústico · Álbum ${response.albumCode || ''}`.trim(),
+          source: 'gps',
+          synced: true,
+        });
+      }
+    },
+    [applyUnlockedSpecies, handleAddSighting, zoomSpecies]
+  );
+
   return (
     <div className="min-h-screen bg-[#f7f4eb] text-[#1b362d] pb-24">
       {/* Minimalist Editorial Masthead matching reference schema */}
@@ -1039,12 +1238,45 @@ export default function App() {
               unlockedIds={unlockedIds}
               totalCatalogCount={TOTAL_ARCHIVE_SPECIES_COUNT}
               savedAlbumCode={albumCode}
+              expeditionCompleted={Boolean(
+                expeditionStatus &&
+                  expeditionStatus.albumCode === albumCode &&
+                  expeditionStatus.completedAt
+              )}
+              reptilesUnlocked={Boolean(
+                expeditionStatus &&
+                  expeditionStatus.albumCode === albumCode &&
+                  expeditionStatus.reptilesUnlocked
+              )}
+              medalAwarded={
+                expeditionStatus && expeditionStatus.albumCode === albumCode
+                  ? expeditionStatus.medalAwarded
+                  : undefined
+              }
+              expeditionTimeLabel={
+                expeditionStatus && expeditionStatus.albumCode === albumCode
+                  ? expeditionStatus.timeLabel
+                  : undefined
+              }
               onGoToAudio={() => handleTabChange('escuchar')}
               onScrollToCollection={() =>
                 collectionRef.current?.scrollIntoView({ behavior: 'smooth' })
               }
               onOpenUnlockModal={() => handleRequestUnlock(null, 'unlock')}
               onOpenRecoverModal={() => handleRequestUnlock(null, 'recover')}
+              onOpenCitizenScienceClose={() => handleRequestUnlock(null, 'science')}
+              onViewCelebrationMedal={() => {
+                if (!expeditionStatus) return;
+                const reptileCards = speciesList.filter((sp) =>
+                  ['13', '14'].includes(sp.plateNumber.padStart(2, '0'))
+                );
+                setReptileCelebration({
+                  albumCode: expeditionStatus.albumCode || albumCode,
+                  unlockedSpecies: reptileCards,
+                  medalAwarded: expeditionStatus.medalAwarded || 'Medalla de Expedición ANIDA',
+                  timeLabel: expeditionStatus.timeLabel || '',
+                });
+              }}
             />
 
             {/* Collection Controls, Search & Quick Filters */}
@@ -1293,6 +1525,11 @@ export default function App() {
             initialSpeciesKey={sharedSpeciesKey || undefined}
             initialSeekSec={sharedSeekSec}
             onAddSighting={handleAddSighting}
+            onOpenTerritorioSession={(sid) => {
+              setSharedTerritorioSessionId(sid);
+              setActiveTab('territorio');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -1409,9 +1646,13 @@ export default function App() {
             ? tempPreview.remainingSec
             : null
         }
+        savedAlbumCode={albumCode}
+        onBioClaimSuccess={handleBioClaimSuccess}
+        onPauseTempPreview={setTempPreviewPaused}
         onClose={() => {
           setZoomSpecies(null);
           setTempPreview(null);
+          setTempPreviewPaused(false);
         }}
       />
       <UnlockModal
@@ -1431,8 +1672,133 @@ export default function App() {
         targetSpecies={unlockTargetSpecies}
         savedAlbumCode={albumCode}
         onAlbumCodeAssigned={handleAlbumCodeAssigned}
+        onRecoverMetadata={(meta) => {
+          if (!meta.medalAwarded && !meta.completedAt && !meta.reptilesUnlocked) return;
+          persistExpeditionStatus({
+            albumCode: meta.albumCode || albumCode,
+            completedAt: meta.completedAt,
+            elapsedDays: meta.elapsedDays,
+            timeLabel: meta.timeLabel,
+            medalAwarded: meta.medalAwarded,
+            reptilesUnlocked: meta.reptilesUnlocked,
+          });
+        }}
+        workshopWhatsapp={workshopContact.whatsapp}
+        savedScienceResult={
+          expeditionStatus && expeditionStatus.albumCode === albumCode
+            ? expeditionStatus.scienceResponse ?? null
+            : null
+        }
+        onScienceClosed={(result) => {
+          const targetCode = (result.albumCode || albumCode).trim().toUpperCase();
+          if (targetCode) handleAlbumCodeAssigned(targetCode);
+          persistExpeditionStatus({
+            albumCode: targetCode,
+            completedAt: new Date().toISOString(),
+            elapsedDays: result.elapsedDays,
+            timeLabel: result.timeLabel,
+            medalAwarded: result.medalAwarded,
+            reptilesUnlocked: false,
+            scienceResponse: result,
+          });
+        }}
         initialMode={unlockInitialMode}
       />
+
+      {reptileCelebration && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1411]/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reptile-celebration-title"
+        >
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border-2 border-[#c8a642] bg-[#fffdf9] p-6 text-[#1b362d] shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1b362d] text-[#c8a642] shadow-sm">
+                  <Award className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#8c5a3c]">
+                    Álbum Completo · 34 / 34 Especies
+                  </p>
+                  <h2
+                    id="reptile-celebration-title"
+                    className="font-serif-editorial text-2xl font-bold text-[#1b362d]"
+                  >
+                    ¡Felicitaciones, Explorador/a!
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReptileCelebration(null)}
+                aria-label="Cerrar tarjeta de felicitación"
+                className="rounded-lg p-1.5 text-[#1b362d]/60 hover:bg-[#f7f4eb] hover:text-[#1b362d]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#c8a642]/70 bg-[#fffbeb] p-4 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8c5a3c]">
+                Reconocimiento de Expedición · {reptileCelebration.albumCode}
+              </p>
+              <p className="mt-1 font-serif-editorial text-2xl font-bold text-[#1b362d]">
+                {reptileCelebration.medalAwarded}
+              </p>
+              {reptileCelebration.timeLabel && (
+                <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#1b362d]/80">
+                  <Clock className="h-3.5 w-3.5 text-[#8c5a3c]" aria-hidden="true" />
+                  <span>Tiempo exacto de expedición: {reptileCelebration.timeLabel}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <p className="text-xs font-semibold text-[#1b362d]">
+                Especies silenciosas desbloqueadas permanentemente:
+              </p>
+              <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {reptileCelebration.unlockedSpecies.map((sp) => (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => {
+                      setReptileCelebration(null);
+                      setZoomSpecies(sp);
+                    }}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#e2dac8] bg-[#f7f4eb] p-3 text-left transition-colors hover:border-[#c8a642] hover:bg-[#fffdf9]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#8c5a3c]">
+                        Lámina {sp.plateNumber} · {sp.series}
+                      </p>
+                      <p className="truncate font-serif-editorial text-lg font-bold text-[#1b362d]">
+                        {sp.commonName}
+                      </p>
+                      <p className="truncate text-[11px] italic text-[#1b362d]/70">
+                        {sp.scientificName}
+                      </p>
+                    </div>
+                    <Sparkles className="h-4 w-4 shrink-0 text-[#c8a642]" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setReptileCelebration(null)}
+                className="min-h-[42px] rounded-xl bg-[#1b362d] px-5 py-2 text-xs font-bold text-[#fffdf9] hover:bg-[#25473c]"
+              >
+                Explorar mi Álbum 34/34
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <AdminModal
         open={adminOpen}
         onClose={() => setAdminOpen(false)}

@@ -665,63 +665,55 @@
       <!-- 04 -->
       <section id="album" class="section-card">
         <div class="section-num">SECCIÓN 04</div>
-        <h2 class="section-title">Pestaña 1 · Álbum Naturalista (34 Especies)</h2>
+        <h2 class="section-title">Pestaña 1 · Álbum Naturalista y Expedición Bioacústica (34 Láminas)</h2>
         <p>
-          El álbum comienza mostrando la portada editorial (<code>PortadaAlbum</code>) con el avance
-          del coleccionista y las 6 especies iniciales precargadas, cargando progresivamente el resto
-          del archivo de <strong>34 especies del secano costero</strong> desde <code>/api?action=album</code>.
+          El álbum combina el sistema tradicional de fichas del taller con la <strong>Expedición Bioacústica Gratuita en Terreno</strong>. Comienza mostrando la portada editorial (<code>PortadaAlbum</code>) con el avance del coleccionista y las especies precargadas, cargando progresivamente el archivo completo de <strong>34 especies del secano costero</strong> (32 aves principales y 2 lagartos protegidos ocultos).
         </p>
+
+        <h3 class="sub-title">Mecánica de Expedición Gratuita, Aves Llave y Bloques</h3>
+        <ul>
+          <li><strong>Ventana efímera de 3 minutos:</strong> Tras una detección local en campo con BirdNET 2.4 ONNX, se abre una ventana temporal de 3 minutos para registrar el hallazgo antes de que expire.</li>
+          <li><strong>Guardar hallazgo en mi Álbum (Gratis):</strong> Captura inicial rápida de 3 datos (Nombre, WhatsApp, Correo) y asignación automática de código de álbum personal (<code>ANIDA-XXXX</code>) para iniciar la expedición.</li>
+          <li><strong>Secuencia aleatoria de 4 bloques × 8 láminas:</strong> Cada álbum genera una distribución única de casilleros bloqueados que se van rellenando sin duplicados a medida que el explorador identifica cantos reales en terreno.</li>
+          <li><strong>Aves Llave ocultas y reloj de 14 días:</strong> En cada bloque operan 4 Aves Llave que abren el acceso a nuevas láminas al ser detectadas en un plazo de 14 días corridos, con registro exacto del tiempo transcurrido y obtención de medallas conmemorativas.</li>
+          <li><strong>Cierre de Ciencia Ciudadana (32/34) y Revelación de Reptiles:</strong> Al completar las 32 voces de aves y validar el registro, se habilita el enlace mágico de retorno por WhatsApp (<code>?desbloqueo=LAGARTOS-ANIDA-XXXX</code>) para revelar las 2 especies de reptiles protegidos y silenciosos: el <strong>Lagarto Llorón (<code>ANIDA-13</code>)</strong> y el <strong>Lagarto Nítido (<code>ANIDA-14</code>)</strong>.</li>
+        </ul>
 
         <h3 class="sub-title">Funciones, Adquisición y Flujo de Uso</h3>
         <ul>
-          <li><strong>Bienvenida guiada (<em>Onboarding</em> de 3 pasos):</strong> Franja inicial descartable (<code>anida_onboarded</code>) que explica al nuevo visitante cómo obtener sus fichas impresas con código QR y PIN o solicitar la colección digital completa, desbloquear su álbum personal y usar el reconocedor en terreno.</li>
-          <li><strong>Guía de Adquisición y Taller ANIDA directo:</strong> Barra superior con el panel desplegable <em>«¿Cómo conseguirlas?»</em> (fichas impresas con QR y PIN, opción de pase digital de 34 especies, envíos nacionales y retiro en Taller ANIDA Pañul) conectado por 1 clic al WhatsApp oficial del taller (<code>+56984579886</code>), presente también dentro del reverso en <code>ZoomModal</code> y al pie de <code>UnlockModal</code>.</li>
-          <li><strong>Buscador en tiempo real:</strong> Filtra instantáneamente por nombre común, nombre científico o localidad del corredor.</li>
-          <li><strong>Filtros temáticos rápidos:</strong> <em>Todas</em>, <em>Desbloqueadas</em>, <em>Aves rapaces</em>, <em>Humedal y costa</em> y <em>Bosque y matorral</em>.</li>
-          <li><strong>Doble vista (Grilla / Libro):</strong> Alterna entre cuadrícula de láminas y lectura paginada horizontal tipo cuaderno de campo.</li>
-          <li><strong>Tarjetas con giro 3D (<code>SpeciesCard</code>):</strong>
-            <ul>
-              <li><em>Anverso:</em> Lámina botánica SVG compuesta dinámicamente (<code>SvgPlateCompositor</code>) si está desbloqueada, o reserva con silueta grabada y candado si aún no se valida su pieza. Sello de validación animado al desbloquear.</li>
-              <li><em>Reverso científico:</em> Taxonomía (orden, familia, género), estado de conservación <strong>UICN</strong> (LC, NT, VU), hábitat, dieta, comportamiento, rasgo clave, notas de campo y reproductor acústico con barra de progreso.</li>
-            </ul>
-          </li>
-          <li><strong>Vista ampliada (<code>ZoomModal</code>):</strong> Permite inspeccionar en gran formato la lámina vectorial, detalles científicos y solicitar la ficha impresa o digital al Taller ANIDA por WhatsApp.</li>
-          <li><strong>Desbloqueo, Respaldo y Recuperación (<code>UnlockModal</code>):</strong> Valida el par <em>Token + PIN alfanumérico</em>, asigna automáticamente un código de álbum personal (<code>ANIDA-XXXX</code>) incluso si se omiten campos opcionales, e incluye botón de 1 clic <em>«Respaldar en WhatsApp»</em> (tanto en <code>PortadaAlbum</code> como en <code>UnlockModal</code>) para enviar el código al taller y asegurar su recuperación en otros dispositivos.</li>
+          <li><strong>Bienvenida guiada (<em>Onboarding</em> de 3 pasos):</strong> Franja inicial descartable (<code>anida_onboarded</code>) que explica la vía gratuita en terreno y las fichas físicas del taller.</li>
+          <li><strong>Guía de Desbloqueo y Taller ANIDA directo:</strong> Panel desplegable <em>«¿Cómo desbloquear?»</em> con detalle de Vía 1 (en terreno con código ANIDA-XXXX) y Vía 2 (fichas físicas e imanes NFC/QR en Taller ANIDA, Pañul), conectado por 1 clic al WhatsApp oficial (<code>+56984579886</code>).</li>
+          <li><strong>Buscador en tiempo real y filtros rápidos:</strong> Filtra por nombre común, científico, localidad o categoría temática.</li>
+          <li><strong>Tarjetas con giro 3D (<code>SpeciesCard</code>):</strong> Anverso con lámina SVG compuesta (<code>SvgPlateCompositor</code>) y reverso científico con taxonomía, estado UICN, hábitat, dieta y reproductor de audio.</li>
         </ul>
       </section>
 
       <!-- 05 -->
       <section id="bioacustico" class="section-card">
         <div class="section-num">SECCIÓN 05</div>
-        <h2 class="section-title">Pestaña 2 · Reconocedor Bioacústico y Fotográfico (Escuchar)</h2>
+        <h2 class="section-title">Pestaña 2 · Reconocedor Bioacústico, Grabaciones y Enlaces Externos</h2>
         <p>
-          Diseñada como herramienta científica autónoma de terreno, combina reconocimiento bioacústico
-          neuronal en el navegador con identificación visual asistida por IA.
+          Herramienta científica de campo que integra análisis neuronal local con almacenamiento flexible
+          y publicación comunitaria sin saturar el servidor.
         </p>
 
         <div class="grid-2">
           <div class="info-box">
             <h4>Motor Neuronal BirdNET V2.4 (Local y PWA)</h4>
             <ul>
-              <li>Corre 100 % en un <strong>Web Worker</strong> mediante <code>onnxruntime-web</code> con carga WebAssembly vía CDN oficial, inyección directa de <code>wasmBinary</code> en memoria y caché PWA offline sin depender de internet.</li>
-              <li>Muestrea audio mono a <strong>48 kHz</strong> en ventanas deslizantes y aplica filtro geográfico y estacional (48 semanas del año) específico para las coordenadas del corredor.</li>
-              <li><strong>Filtro taxonómico estricto de aves chilenas:</strong> Utiliza el catálogo <code>CHILEAN_BIRD_SCIENTIFIC_SET</code> para suprimir falsos positivos de avifauna exótica euroasiática, norteamericana o australiana.</li>
-              <li>Mapea sinónimos taxonómicos (por ejemplo <em>Pyrope pyrope</em> &rarr; Diucón, <em>Bubo virginianus</em> &rarr; Tucúquere) a las 34 láminas ANIDA y traduce nombres comunes chilenos oficiales.</li>
+              <li>Corre 100 % en un <strong>Web Worker</strong> mediante <code>onnxruntime-web</code> con WebAssembly y caché offline.</li>
+              <li>Filtro taxonómico estricto con el catálogo <code>CHILEAN_BIRD_SCIENTIFIC_SET</code> para avifauna chilena del corredor.</li>
+              <li>Codificación de audio a <strong>MP3 nativo (32 kHz, 96 kbps)</strong> mediante <code>lamejs</code> para reducir el peso 8 veces frente a WAV.</li>
             </ul>
           </div>
           <div class="info-box">
-            <h4>Flujos de Captura, Audio MP3 y Localización</h4>
+            <h4>Almacenamiento Local y Enlaces Externos</h4>
             <ul>
-              <li><strong>Escucha en vivo y depuración:</strong> Grabación por micrófono con espectrograma en tiempo real. Incluye botón individual de descarte (<code>X</code>) y botón de depuración en lote <em>"Descartar &lt; 65%"</em> para limpiar detecciones de baja certeza.</li>
-              <li><strong>Geolocalización Dinámica Autónoma:</strong> El GPS detecta automáticamente el sector real de captura (mediante coordenadas y geocodificación reversa con OpenStreetMap, ej. <em>Santiago</em>, <em>Cáhuil</em>, <em>Punta de Lobos</em>, etc.) sin fijar por defecto un sector forzado.</li>
-              <li><strong>Codificación MP3 universal:</strong> La exportación y guardado de sesiones de audio codifica a <strong>MP3 nativo (32 kHz, 96 kbps)</strong> mediante <code>lamejs</code>, reduciendo el peso 8 veces frente a WAV y garantizando reproducción perfecta en iOS Safari, Android y PC.</li>
-              <li><strong>Identificar por fotografía:</strong> Captura o sube una foto y consulta <code>POST /api/identify-photo</code> para sugerir hasta 3 especies del catálogo ANIDA con porcentaje de confianza.</li>
+              <li><strong>Grabaciones Locales en Dispositivo:</strong> Las sesiones de audio y hallazgos se guardan de forma segura en la memoria local del navegador (IndexedDB / almacenamiento local).</li>
+              <li><strong>Compartir en Mapa con Enlace Externo (0 bytes en R2):</strong> Tras guardar o descargar el audio local en el celular, el explorador puede publicar su sesión en el mapa pegando un enlace externo <code>https://</code> (ej. Google Drive, SoundCloud, Dropbox o enlace directo `.mp3`) junto con su título y código de álbum.</li>
+              <li><strong>Validación de seguridad:</strong> El sistema valida estrictamente que la URL comience con <code>https://</code>, rechazando payloads binarios pesados en rutas públicas.</li>
             </ul>
           </div>
-        </div>
-
-        <div class="callout">
-          <strong>Conexión directa con la lámina y el mapa en 1 clic:</strong> Cada detección en vivo incluye el botón directo <code>[ En Mapa ]</code> / <code>[ Guardado ]</code> (<code>handleSaveSpeciesToMap</code>), que guarda automáticamente el audio MP3 grabado si existe y registra el avistamiento georreferenciado en <code>/api/sightings</code>. Además, al tocar cualquier ave detectada se abre <code>MerlinSpeciesModal</code> con su ficha naturalista, reproducción de canto, desbloqueo rápido y acceso a su <strong>Postal de Campo</strong>.
         </div>
       </section>
 
@@ -747,47 +739,24 @@
       <!-- 07 -->
       <section id="territorio" class="section-card">
         <div class="section-num">SECCIÓN 07</div>
-        <h2 class="section-title">Pestaña 3 · Mapa Territorial y Acontecimientos de Campo</h2>
+        <h2 class="section-title">Pestaña 3 · Mapa Territorial 3D (MapLibre GL JS) y Ruta Bioacústica</h2>
         <p>
-          Enfocada en <strong>compartir los lugares reales donde ocurrió un hallazgo</strong> (una
-          fotografía en terreno o una escucha real grabada), no en reproducir cantos de catálogo.
+          El mapa de <code>TerritorioView.tsx</code> opera sobre una <strong>única instancia persistente de MapLibre GL JS</strong>, integrando cartografía vectorial, satelital y relieve 3D sin desmontajes ni parpadeos.
         </p>
 
-        <h3 class="sub-title">Cartografía y Coordenadas Verificadas del Corredor</h3>
-        <p>
-          El mapa utiliza <strong>Leaflet</strong> con cambio instantáneo entre <em>Mapa ilustrado</em>
-          (Esri World Topo Map sin claves ni marcas de agua) y <em>Satélite Real</em> (Esri World Imagery),
-          conectando las 7 localidades mediante la red vial real definida en <code>src/data/corridorRoads.ts</code>
-          (Ruta I-50, Ruta I-520, Camino a Barrancas y Ruta Costera I-502):
-        </p>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Localidad del Corredor</th>
-              <th>Latitud</th>
-              <th>Longitud</th>
-              <th>Ambiente Principal</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>Ciruelos</strong></td><td><code>-34.461778</code></td><td><code>-71.972047</code></td><td>Secano interior y espinal antiguo (Ruta I-50)</td></tr>
-            <tr><td><strong>Hito Pañul y Cruce Pañul</strong></td><td><code>-34.478018</code></td><td><code>-71.956629</code></td><td>Lomeríos de arcilla alfarera y matorral esclerófilo</td></tr>
-            <tr><td><strong>Alto Ramírez</strong></td><td><code>-34.481844</code></td><td><code>-71.904775</code></td><td>Quebradas húmedas de neblina costera y peumos</td></tr>
-            <tr><td><strong>Salinas de Barrancas</strong></td><td><code>-34.501639</code></td><td><code>-71.986232</code></td><td>Vegas y terrazas salinas del estero Nilahue</td></tr>
-            <tr><td><strong>Cáhuil</strong></td><td><code>-34.486898</code></td><td><code>-72.009676</code></td><td>Estuario, totorales y salinas artesanales</td></tr>
-            <tr><td><strong>Punta de Lobos</strong></td><td><code>-34.425527</code></td><td><code>-72.047613</code></td><td>Acantilados graníticos y praderas marinas</td></tr>
-            <tr><td><strong>Pichilemu</strong></td><td><code>-34.381661</code></td><td><code>-72.015759</code></td><td>Borde litoral, dunas y laguna Petrel</td></tr>
-          </tbody>
-        </table>
-
-        <h3 class="sub-title">Funciones Interactivas en Terreno</h3>
+        <h3 class="sub-title">Modos de Mapa y Relieve 3D</h3>
         <ul>
-          <li><strong>Marcar lugar exacto:</strong> Al tocar sobre el mapa o mover el marcador borrador, o usar GPS del navegador, se fijan las coordenadas precisas del acontecimiento.</li>
-          <li><strong>Adjuntar fotografía o vincular escucha real:</strong> Se puede subir una fotografía comprimida (hasta 1280 px) o asociar una sesión grabada en el Bioacústico; al seleccionar un punto de escucha en el mapa aparece su reproductor de audio real (<code>&lt;audio controls&gt;</code>) y el botón para abrir el espectrograma.</li>
-          <li><strong>Publicación comunitaria y enlace compartible:</strong> Se guarda localmente y se publica al servidor (<code>POST /api/sightings</code>) generando una URL directa al punto (<code>?tab=territorio&amp;sighting=...</code>).</li>
-          <li><strong>Exportación abierta:</strong> Botones para descargar toda la bitácora de registros en formato <strong>CSV</strong> o <strong>GeoJSON</strong> compatible con QGIS y Google Earth.</li>
-          <li><strong>Ubicación del taller:</strong> Pin dedicado que lee las coordenadas y canales de contacto configurados desde el Back End.</li>
+          <li><strong>Mapa Ilustrado (Capa Base Vectorial):</strong> Utiliza el servidor topográfico de Esri World Topo Map (<code>https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}</code>) con un filtro suave de papel cálido (<code>sepia(0.18) brightness(0.98)</code>) para mantener la estética de cuaderno naturalista ANIDA sin requerir claves de API externas ni bloqueos de referer.</li>
+          <li><strong>Satélite Real:</strong> Muestra la ortofoto de alta resolución de Esri World Imagery (<code>https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}</code>).</li>
+          <li><strong>Vista 3D Relieve / Vista 2D Plano:</strong> Conmuta instantáneamente la inclinación y el terreno DEM de AWS Terrarium (<code>aws-dem-terrarium</code>) con un solo botón superior derecho junto con el botón <strong>Ampliar Mapa</strong> (pantalla completa).</li>
+          <li><strong>Sobrevuelo 3D Automático (Tour Guiado):</strong> Botón sutil que inicia una animación cinematográfica de cámara (<code>map.flyTo</code> / <code>easeTo</code>) recorriendo el corredor de norte a sur.</li>
+        </ul>
+
+        <h3 class="sub-title">Ruta Bioacústica Viva y Marcadores Acústicos</h3>
+        <ul>
+          <li><strong>Centella / Pulso de Vuelo:</strong> Un punto luminoso cálido con halo suave (<code>#e7d598</code> / <code>#c8a642</code>) se interpola continuamente mediante <code>requestAnimationFrame</code> a lo largo de la línea dorada del corredor (Ciruelos, Pañul, Alto Ramírez, Barrancas, Cáhuil, Punta de Lobos y Pichilemu), simulando el vuelo de un ave sobre el relieve 3D.</li>
+          <li><strong>Ondas Acústicas Pulsantes:</strong> Un anillo expansivo CSS suave (efecto onda sonora concéntrica) rodea los marcadores de sectores con avistamientos o escuchas registradas, sin alterar el posicionamiento con transformaciones en el nodo raíz de MapLibre.</li>
+          <li><strong>Agrupación Inteligente:</strong> Si múltiples avistamientos coinciden en la misma coordenada, se agrupan en un marcador con contador numérico (ej. <code>Ciruelos · 1</code>) para evitar superposiciones de etiquetas.</li>
         </ul>
       </section>
 
