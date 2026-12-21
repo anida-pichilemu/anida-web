@@ -422,15 +422,47 @@ export const CORRIDOR_ROAD_SEGMENTS: CorridorRoadSegment[] = [
   },
   {
     "id": "ramal-pueblo-panul",
-    "name": "Camino Hito Pañul – Pueblo de Pañul – Barrancas",
+    "name": "Camino Hito Pañul – Pueblo de Pañul – Empalme Valle",
     "coords": [
       [
         -34.478018,
         -71.956629
       ],
       [
+        -34.48124,
+        -71.95811
+      ],
+      [
+        -34.48489,
+        -71.95985
+      ],
+      [
+        -34.48892,
+        -71.96164
+      ],
+      [
+        -34.49241,
+        -71.96312
+      ],
+      [
         -34.495489,
         -71.96412
+      ],
+      [
+        -34.49618,
+        -71.96685
+      ],
+      [
+        -34.49662,
+        -71.97042
+      ],
+      [
+        -34.49645,
+        -71.97431
+      ],
+      [
+        -34.49598,
+        -71.97789
       ],
       [
         -34.495531,

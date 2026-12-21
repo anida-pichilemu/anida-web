@@ -171,7 +171,7 @@ const MAP_CAMERA_PADDING: maplibregl.PaddingOptions = {
 };
 
 const CORRIDOR_BOUNDS: [[number, number], [number, number]] = [
-  [-72.055, -34.508],
+  [-72.055, -34.514],
   [-71.898, -34.376],
 ];
 
@@ -247,14 +247,16 @@ function buildFlightPathData(): FlightPathData {
     arr.map(([lat, lng]) => [lng, lat]);
 
   const rawPoints: Array<[number, number]> = [
-    ...toLngLat(rutaI50.slice(0, 36)),
-    ...toLngLat(ramalPuebloPanul),
-    ...toLngLat(ramal.slice(21)),
-    ...toLngLat(costaPunta),
+    ...toLngLat(rutaI50.slice(0, 36)), // Alto Ramírez -> Hito Pañul
+    ...toLngLat(ramalPuebloPanul), // Bajada Hito Pañul -> Pueblo de Pañul -> empalme [-34.495531, -71.980596]
+    ...toLngLat(ramal.slice(0, 22).reverse()), // Empalme -> subida hacia desvío El Copao / Ciruelos
+    ...toLngLat(ramal.slice(0, 34)), // Bajada completa El Copao -> empalme -> Salinas de Barrancas
+    ...toLngLat(ramal.slice(34)), // Salinas de Barrancas -> Cáhuil
+    ...toLngLat(costaPunta), // Cáhuil -> Punta de Lobos
     ...toLngLat(costaPunta.slice(-7).reverse()),
-    ...toLngLat(costaPichilemu),
+    ...toLngLat(costaPichilemu), // Punta de Lobos -> Pichilemu
     [-72.015759, -34.381661], // Pichilemu landmark
-    ...toLngLat(rutaI50.slice().reverse()),
+    ...toLngLat(rutaI50.slice().reverse()), // Pichilemu -> Ciruelos -> Hito Pañul -> Alto Ramírez
   ];
 
   // Deduplicate adjacent identical coordinates
@@ -654,6 +656,10 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             id: 'corridor-roads-casing',
             type: 'line',
             source: 'corridor-roads',
+            layout: {
+              'line-join': 'round',
+              'line-cap': 'round',
+            },
             paint: {
               'line-color': '#1b362d',
               'line-width': 4.2,
@@ -664,6 +670,10 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             id: 'corridor-roads-line',
             type: 'line',
             source: 'corridor-roads',
+            layout: {
+              'line-join': 'round',
+              'line-cap': 'round',
+            },
             paint: {
               'line-color': '#c8a642',
               'line-width': 2.4,
@@ -672,7 +682,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             },
           });
 
-          const startPt = CORRIDOR_FLIGHT_PATH.coords[0] ?? [-71.976, -34.455];
+          const startPt = CORRIDOR_FLIGHT_PATH.coords[0] ?? [-71.90478, -34.481836];
           map.addSource('flight-pulse', {
             type: 'geojson',
             data: {
@@ -844,7 +854,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
     let rafId = 0;
     let startTs = 0;
     let lastUpdateTs = 0;
-    const LOOP_DURATION_MS = 28000;
+    const LOOP_DURATION_MS = 34000;
 
     const tick = (now: number) => {
       if (!startTs) startTs = now;
