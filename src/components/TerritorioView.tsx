@@ -52,7 +52,6 @@ import {
   sightingsToGeoJson,
   type UserSighting,
 } from '../utils/fieldExports';
-import { CORRIDOR_ROAD_SEGMENTS } from '../data/corridorRoads';
 import { FieldPostcardModal } from './FieldPostcardModal';
 
 interface CorridorLandmark {
@@ -171,7 +170,7 @@ const MAP_CAMERA_PADDING: maplibregl.PaddingOptions = {
 };
 
 const CORRIDOR_BOUNDS: [[number, number], [number, number]] = [
-  [-72.055, -34.508],
+  [-72.055, -34.514],
   [-71.898, -34.376],
 ];
 
@@ -235,34 +234,140 @@ interface FlightPathData {
   totalDist: number;
 }
 
-function buildFlightPathData(): FlightPathData {
-  const byId = new Map(CORRIDOR_ROAD_SEGMENTS.map((s) => [s.id, s.coords]));
-  const rutaI50 = byId.get('ruta-i50') ?? [];
-  const ramalPuebloPanul = byId.get('ramal-pueblo-panul') ?? [];
-  const ramal = byId.get('ramal-barrancas-cahuil') ?? [];
-  const costaPunta = byId.get('costa-cahuil-punta') ?? [];
-  const costaPichilemu = byId.get('costa-punta-pichilemu') ?? [];
+// Secuencia vehicular real exacta del corredor territorial (Ruta I-410 / Acceso a Pañul / Ruta I-450 / Ruta I-490 / Ruta I-520 / Ruta I-502)
+const CORRIDOR_ROUTE_WAYPOINTS: Array<[number, number]> = [
+  [-71.9235, -34.482], // 1. Ciruelos
+  [-71.96412, -34.495489], // 2a. Pueblo de Pañul · Centro Alfarero
+  [-71.956629, -34.478018], // 2b. Hito / Taller ANIDA Pañul
+  [-71.976, -34.4765], // 3. Cruce La Pampa
+  [-71.9746, -34.4726], // 4. El Copao
+  [-72.0065, -34.5085], // 5. Salinas de Barrancas (Ruta I-450 / I-520)
+  [-72.0165, -34.4808], // 6. Cáhuil
+  [-72.0435, -34.4265], // 7. Punta de Lobos
+  [-72.0047, -34.3867], // 8. Pichilemu
+];
 
-  const toLngLat = (arr: Array<[number, number]>): Array<[number, number]> =>
-    arr.map(([lat, lng]) => [lng, lat]);
+// Respaldo local detallado derivado de OSRM para garantizar la polilínea vial real con todas sus curvas si la red externa no responde.
+const FALLBACK_CORRIDOR_ROUTE_COORDS: Array<[number, number]> = [
+  [-71.918891, -34.486093], [-71.917867, -34.487449], [-71.918379, -34.4879], [-71.919546, -34.488174],
+  [-71.918961, -34.489082], [-71.920323, -34.489589], [-71.920849, -34.489969], [-71.921804, -34.491021],
+  [-71.922576, -34.491539], [-71.923982, -34.492246], [-71.924387, -34.492356], [-71.92483, -34.492328],
+  [-71.925775, -34.491994], [-71.926091, -34.491954], [-71.927335, -34.492082], [-71.92818, -34.492363],
+  [-71.930583, -34.493511], [-71.930953, -34.493548], [-71.931768, -34.493414], [-71.932541, -34.493435],
+  [-71.933187, -34.493256], [-71.934694, -34.492209], [-71.935593, -34.491876], [-71.936453, -34.491319],
+  [-71.936675, -34.491334], [-71.93703, -34.491501], [-71.93737, -34.492043], [-71.938201, -34.493018],
+  [-71.938509, -34.493572], [-71.938812, -34.493818], [-71.939035, -34.494197], [-71.939388, -34.494329],
+  [-71.940237, -34.494434], [-71.940661, -34.494311], [-71.94073, -34.494557], [-71.940604, -34.495167],
+  [-71.940813, -34.495558], [-71.940934, -34.496038], [-71.941674, -34.496767], [-71.942795, -34.497621],
+  [-71.943267, -34.498262], [-71.944179, -34.498779], [-71.945043, -34.498761], [-71.945601, -34.498633],
+  [-71.94641, -34.498089], [-71.947242, -34.497925], [-71.948548, -34.497515], [-71.950649, -34.49666],
+  [-71.950914, -34.4963], [-71.952102, -34.496277], [-71.952595, -34.496373], [-71.952961, -34.496348],
+  [-71.953091, -34.496367], [-71.953727, -34.496886], [-71.954063, -34.497461], [-71.954635, -34.498169],
+  [-71.954722, -34.49822], [-71.95552, -34.498027], [-71.955979, -34.498052], [-71.956313, -34.498161],
+  [-71.957315, -34.498888], [-71.957953, -34.499984], [-71.958098, -34.499996], [-71.958313, -34.499149],
+  [-71.958684, -34.498797], [-71.958752, -34.498482], [-71.959085, -34.497859], [-71.959147, -34.497273],
+  [-71.959383, -34.496997], [-71.960882, -34.496837], [-71.961493, -34.496591], [-71.961934, -34.496564],
+  [-71.962437, -34.496351], [-71.962866, -34.496003], [-71.963162, -34.495906], [-71.963517, -34.495874],
+  [-71.964086, -34.496187], [-71.964141, -34.495439], [-71.964423, -34.495025], [-71.964466, -34.493624],
+  [-71.964206, -34.492944], [-71.963497, -34.492107], [-71.962922, -34.490651], [-71.962913, -34.490396],
+  [-71.96318, -34.489092], [-71.963051, -34.488676], [-71.962427, -34.488107], [-71.961592, -34.487541],
+  [-71.961098, -34.487342], [-71.960311, -34.487251], [-71.959925, -34.487126], [-71.959543, -34.486859],
+  [-71.959286, -34.486503], [-71.958996, -34.48583], [-71.95878, -34.484617], [-71.958338, -34.483859],
+  [-71.957676, -34.481926], [-71.956617, -34.477741], [-71.961954, -34.475107], [-71.963405, -34.472204],
+  [-71.963795, -34.471793], [-71.96445, -34.471364], [-71.965593, -34.469915], [-71.966082, -34.469612],
+  [-71.966927, -34.469285], [-71.96742, -34.468924], [-71.968581, -34.467298], [-71.972072, -34.470756],
+  [-71.9729, -34.471022], [-71.973743, -34.471993], [-71.974325, -34.472397], [-71.974534, -34.472648],
+  [-71.974659, -34.473235], [-71.97475, -34.474541], [-71.97555, -34.475534], [-71.975676, -34.475857],
+  [-71.975609, -34.476478], [-71.975319, -34.477243], [-71.975581, -34.478539], [-71.975374, -34.480297],
+  [-71.975464, -34.480604], [-71.976135, -34.481634], [-71.976494, -34.482463], [-71.976541, -34.482865],
+  [-71.976383, -34.484154], [-71.977582, -34.484246], [-71.97851, -34.48453], [-71.978354, -34.485343],
+  [-71.978347, -34.486557], [-71.978354, -34.485343], [-71.97851, -34.48453], [-71.977582, -34.484246],
+  [-71.976383, -34.484154], [-71.976541, -34.482865], [-71.976494, -34.482463], [-71.976135, -34.481634],
+  [-71.975464, -34.480604], [-71.975374, -34.480297], [-71.975581, -34.478539], [-71.975319, -34.477243],
+  [-71.975609, -34.476478], [-71.975676, -34.475857], [-71.97555, -34.475534], [-71.97475, -34.474541],
+  [-71.974659, -34.473235], [-71.974534, -34.472648], [-71.974325, -34.472397], [-71.973743, -34.471993],
+  [-71.9729, -34.471022], [-71.972072, -34.470756], [-71.968581, -34.467298], [-71.969138, -34.466407],
+  [-71.970169, -34.465179], [-71.970497, -34.463896], [-71.970869, -34.463662], [-71.971249, -34.463686],
+  [-71.971417, -34.463622], [-71.971935, -34.462489], [-71.971956, -34.461888], [-71.972218, -34.461558],
+  [-71.972283, -34.461234], [-71.97217, -34.460905], [-71.971613, -34.459967], [-71.971167, -34.458781],
+  [-71.971212, -34.458688], [-71.971655, -34.458466], [-71.971884, -34.457853], [-71.971996, -34.457816],
+  [-71.972501, -34.458601], [-71.972782, -34.458795], [-71.973225, -34.458889], [-71.973402, -34.459336],
+  [-71.973766, -34.459793], [-71.974268, -34.460008], [-71.974344, -34.460471], [-71.974445, -34.460578],
+  [-71.974761, -34.460511], [-71.975393, -34.459943], [-71.976018, -34.460101], [-71.97724, -34.459914],
+  [-71.979496, -34.460484], [-71.980786, -34.460709], [-71.983435, -34.461836], [-71.985302, -34.462271],
+  [-71.987062, -34.463285], [-71.989119, -34.464302], [-71.991002, -34.465003], [-71.991514, -34.465299],
+  [-71.992614, -34.466395], [-71.993644, -34.467846], [-71.994288, -34.468355], [-71.994697, -34.469],
+  [-71.995559, -34.469513], [-71.997635, -34.47168], [-71.998194, -34.472564], [-71.998496, -34.47361],
+  [-71.999556, -34.474651], [-72.000269, -34.4756], [-72.000325, -34.475772], [-72.000274, -34.476167],
+  [-72.000343, -34.47634], [-72.00122, -34.476562], [-72.001886, -34.477079], [-72.002133, -34.477419],
+  [-72.002269, -34.478039], [-72.002361, -34.478142], [-72.002619, -34.478163], [-72.002993, -34.478058],
+  [-72.003409, -34.478122], [-72.004407, -34.478785], [-72.004861, -34.479211], [-72.005402, -34.479421],
+  [-72.005501, -34.47955], [-72.00566, -34.480214], [-72.006094, -34.480224], [-72.006533, -34.480455],
+  [-72.007181, -34.480304], [-72.007584, -34.480468], [-72.008196, -34.481224], [-72.008529, -34.48189],
+  [-72.008891, -34.48215], [-72.008977, -34.482296], [-72.00895, -34.484418], [-72.00897, -34.484707],
+  [-72.009162, -34.484977], [-72.009458, -34.484982], [-72.009641, -34.484792], [-72.009706, -34.484284],
+  [-72.00988, -34.483884], [-72.010006, -34.483235], [-72.010404, -34.482408], [-72.01041, -34.48204],
+  [-72.0113, -34.480754], [-72.011464, -34.480227], [-72.011634, -34.479983], [-72.012124, -34.479726],
+  [-72.012534, -34.479746], [-72.013474, -34.479619], [-72.016726, -34.478833], [-72.017661, -34.477997],
+  [-72.017431, -34.477352], [-72.017276, -34.477241], [-72.01708, -34.477259], [-72.017003, -34.477337],
+  [-72.01699, -34.477559], [-72.019215, -34.482656], [-72.019196, -34.483268], [-72.018645, -34.484579],
+  [-72.018576, -34.485108], [-72.018682, -34.485519], [-72.019657, -34.487433], [-72.019743, -34.487897],
+  [-72.019665, -34.488362], [-72.019383, -34.488851], [-72.018896, -34.489252], [-72.015663, -34.490527],
+  [-72.015129, -34.4909], [-72.014821, -34.491344], [-72.013595, -34.494644], [-72.012878, -34.495964],
+  [-72.011564, -34.497293], [-72.006901, -34.503184], [-72.003395, -34.505747], [-72.003041, -34.50616],
+  [-72.002986, -34.506561], [-72.003108, -34.5069], [-72.004742, -34.509365], [-72.007608, -34.508046],
+  [-72.007031, -34.507229], [-72.006943, -34.506926], [-72.006597, -34.506727], [-72.006031, -34.50729],
+  [-72.005459, -34.507366], [-72.00521, -34.507702], [-72.003998, -34.508224], [-72.003064, -34.506815],
+  [-72.00298, -34.506475], [-72.003041, -34.50616], [-72.003395, -34.505747], [-72.006901, -34.503184],
+  [-72.011564, -34.497293], [-72.012878, -34.495964], [-72.013595, -34.494644], [-72.014821, -34.491344],
+  [-72.015129, -34.4909], [-72.015663, -34.490527], [-72.018896, -34.489252], [-72.019383, -34.488851],
+  [-72.019665, -34.488362], [-72.019743, -34.487897], [-72.019657, -34.487433], [-72.018682, -34.485519],
+  [-72.018576, -34.485108], [-72.018645, -34.484579], [-72.019196, -34.483268], [-72.019188, -34.48255],
+  [-72.016729, -34.476972], [-72.016469, -34.476966], [-72.016355, -34.477172], [-72.01684, -34.477886],
+  [-72.017121, -34.478536], [-72.016631, -34.478875], [-72.015382, -34.479166], [-72.015568, -34.479576],
+  [-72.016201, -34.48008], [-72.015568, -34.479576], [-72.015382, -34.479166], [-72.016631, -34.478875],
+  [-72.017121, -34.478536], [-72.01684, -34.477886], [-72.01635, -34.477128], [-72.016421, -34.476996],
+  [-72.016841, -34.476687], [-72.017043, -34.475746], [-72.017221, -34.475283], [-72.018272, -34.473931],
+  [-72.018449, -34.473565], [-72.018408, -34.470162], [-72.018586, -34.468061], [-72.018726, -34.467564],
+  [-72.019021, -34.467158], [-72.01942, -34.466871], [-72.022438, -34.465799], [-72.022905, -34.465523],
+  [-72.023245, -34.465091], [-72.023488, -34.464233], [-72.023605, -34.463069], [-72.025453, -34.458012],
+  [-72.026595, -34.455934], [-72.029471, -34.451712], [-72.031691, -34.447287], [-72.031836, -34.446603],
+  [-72.032125, -34.444001], [-72.032285, -34.443413], [-72.032862, -34.442007], [-72.032965, -34.441521],
+  [-72.032933, -34.441051], [-72.032496, -34.439125], [-72.032483, -34.438489], [-72.033585, -34.432368],
+  [-72.033629, -34.431809], [-72.033562, -34.431179], [-72.032936, -34.42973], [-72.037425, -34.429601],
+  [-72.038871, -34.429308], [-72.039839, -34.428958], [-72.041792, -34.428052], [-72.042018, -34.427815],
+  [-72.04263, -34.426781], [-72.04285, -34.426616], [-72.045457, -34.425726], [-72.04679, -34.425692],
+  [-72.047657, -34.42558], [-72.04679, -34.425692], [-72.045457, -34.425726], [-72.042904, -34.426594],
+  [-72.04263, -34.426781], [-72.041973, -34.427882], [-72.041721, -34.428096], [-72.039103, -34.429237],
+  [-72.03816, -34.429482], [-72.037264, -34.429612], [-72.032936, -34.42973], [-72.032314, -34.428903],
+  [-72.031402, -34.427209], [-72.030932, -34.427276], [-72.030239, -34.426926], [-72.028714, -34.427354],
+  [-72.027767, -34.427346], [-72.02714, -34.427452], [-72.025864, -34.42811], [-72.023983, -34.42651],
+  [-72.023179, -34.425407], [-72.02184, -34.42312], [-72.021169, -34.422588], [-72.020885, -34.422231],
+  [-72.020826, -34.421912], [-72.021153, -34.420808], [-72.019748, -34.420399], [-72.018823, -34.418505],
+  [-72.018568, -34.418417], [-72.015414, -34.418616], [-72.015247, -34.417394], [-72.014134, -34.413497],
+  [-72.01378, -34.41109], [-72.013518, -34.409924], [-72.013469, -34.408918], [-72.013979, -34.40792],
+  [-72.014069, -34.407584], [-72.014065, -34.407167], [-72.013958, -34.406781], [-72.013722, -34.406451],
+  [-72.013107, -34.405957], [-72.012637, -34.405451], [-72.011899, -34.404089], [-72.01116, -34.403312],
+  [-72.010943, -34.403252], [-72.00977, -34.403653], [-72.009565, -34.403626], [-72.009144, -34.402664],
+  [-72.008942, -34.402376], [-72.007885, -34.401469], [-72.006799, -34.400202], [-72.006377, -34.39917],
+  [-72.005399, -34.395457], [-72.004701, -34.395048], [-72.007013, -34.39195], [-72.001384, -34.389152],
+  [-72.003646, -34.38606], [-72.004755, -34.386627],
+];
 
-  const rawPoints: Array<[number, number]> = [
-    ...toLngLat(rutaI50.slice(0, 36)),
-    ...toLngLat(ramalPuebloPanul),
-    ...toLngLat(ramal.slice(21)),
-    ...toLngLat(costaPunta),
-    ...toLngLat(costaPunta.slice(-7).reverse()),
-    ...toLngLat(costaPichilemu),
-    [-72.015759, -34.381661], // Pichilemu landmark
-    ...toLngLat(rutaI50.slice().reverse()),
-  ];
-
-  // Deduplicate adjacent identical coordinates
+function buildFlightPathFromCoords(rawCoords: Array<[number, number]>): FlightPathData {
   const coords: Array<[number, number]> = [];
-  for (const pt of rawPoints) {
+  for (const pt of rawCoords) {
+    if (
+      !Array.isArray(pt) ||
+      pt.length < 2 ||
+      !Number.isFinite(pt[0]) ||
+      !Number.isFinite(pt[1])
+    ) {
+      continue;
+    }
     const prev = coords[coords.length - 1];
     if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 1e-6) {
-      coords.push(pt);
+      coords.push([pt[0], pt[1]]);
     }
   }
 
@@ -277,15 +382,15 @@ function buildFlightPathData(): FlightPathData {
   return { coords, cumDist, totalDist };
 }
 
-const CORRIDOR_FLIGHT_PATH = buildFlightPathData();
+const FALLBACK_CORRIDOR_FLIGHT_PATH = buildFlightPathFromCoords(FALLBACK_CORRIDOR_ROUTE_COORDS);
 
 function interpolateFlightPoint(path: FlightPathData, progress: number): [number, number] {
   const { coords, cumDist, totalDist } = path;
   if (coords.length === 0) return [-71.976, -34.455];
   if (coords.length === 1 || totalDist <= 0) return coords[0];
 
-  const wrapped = ((progress % 1) + 1) % 1;
-  const targetDist = wrapped * totalDist;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const targetDist = clamped * totalDist;
 
   let lo = 0;
   let hi = cumDist.length - 1;
@@ -369,6 +474,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
   const hasToggled3DRef = useRef<boolean>(false);
   const isTourActiveRef = useRef<boolean>(false);
   const tourStepRef = useRef<number>(0);
+  const corridorPathRef = useRef<FlightPathData>(FALLBACK_CORRIDOR_FLIGHT_PATH);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [viewMode3D, setViewMode3D] = useState<boolean>(false);
@@ -636,24 +742,26 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
       map.on('load', () => {
         if (!map || cancelled) return;
         try {
+          const initialRouteCoords = corridorPathRef.current.coords;
           map.addSource('corridor-roads', {
             type: 'geojson',
             data: {
-              type: 'FeatureCollection',
-              features: CORRIDOR_ROAD_SEGMENTS.map((seg) => ({
-                type: 'Feature',
-                properties: { id: seg.id, name: seg.name },
-                geometry: {
-                  type: 'LineString',
-                  coordinates: seg.coords.map(([lat, lng]) => [lng, lat]),
-                },
-              })),
+              type: 'Feature',
+              properties: { name: 'Corredor vial real ANIDA — Secano Costero' },
+              geometry: {
+                type: 'LineString',
+                coordinates: initialRouteCoords,
+              },
             },
           });
           map.addLayer({
             id: 'corridor-roads-casing',
             type: 'line',
             source: 'corridor-roads',
+            layout: {
+              'line-join': 'round',
+              'line-cap': 'round',
+            },
             paint: {
               'line-color': '#1b362d',
               'line-width': 4.2,
@@ -664,6 +772,10 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             id: 'corridor-roads-line',
             type: 'line',
             source: 'corridor-roads',
+            layout: {
+              'line-join': 'round',
+              'line-cap': 'round',
+            },
             paint: {
               'line-color': '#c8a642',
               'line-width': 2.4,
@@ -672,7 +784,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             },
           });
 
-          const startPt = CORRIDOR_FLIGHT_PATH.coords[0] ?? [-71.976, -34.455];
+          const startPt = initialRouteCoords[0] ?? [-71.918891, -34.486093];
           map.addSource('flight-pulse', {
             type: 'geojson',
             data: {
@@ -844,7 +956,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
     let rafId = 0;
     let startTs = 0;
     let lastUpdateTs = 0;
-    const LOOP_DURATION_MS = 28000;
+    const LOOP_DURATION_MS = 48000;
 
     const tick = (now: number) => {
       if (!startTs) startTs = now;
@@ -852,8 +964,9 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
         lastUpdateTs = now;
         const src = map.getSource('flight-pulse') as maplibregl.GeoJSONSource | undefined;
         if (src) {
-          const progress = ((now - startTs) % LOOP_DURATION_MS) / LOOP_DURATION_MS;
-          const coord = interpolateFlightPoint(CORRIDOR_FLIGHT_PATH, progress);
+          const rawCycle = ((now - startTs) % LOOP_DURATION_MS) / LOOP_DURATION_MS;
+          const progress = rawCycle <= 0.5 ? rawCycle * 2 : (1 - rawCycle) * 2;
+          const coord = interpolateFlightPoint(corridorPathRef.current, progress);
           src.setData({
             type: 'Feature',
             properties: {},
@@ -870,6 +983,59 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
     rafId = window.requestAnimationFrame(tick);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [mapReady]);
+
+  // Fetch exact live road geometry from OSRM; seamlessly falls back to embedded real-road polyline
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !mapReady) return;
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    const coordsParam = CORRIDOR_ROUTE_WAYPOINTS.map(([lng, lat]) => `${lng},${lat}`).join(';');
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`;
+
+    void (async () => {
+      try {
+        const res = await fetch(osrmUrl, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          code?: string;
+          routes?: Array<{ geometry?: { type?: string; coordinates?: Array<[number, number]> } }>;
+        };
+        const routeCoords = data?.routes?.[0]?.geometry?.coordinates;
+        if (
+          data?.code !== 'Ok' ||
+          !Array.isArray(routeCoords) ||
+          routeCoords.length < 20 ||
+          controller.signal.aborted
+        ) {
+          return;
+        }
+        const livePath = buildFlightPathFromCoords(routeCoords);
+        if (livePath.coords.length < 20) return;
+        corridorPathRef.current = livePath;
+
+        const corridorSrc = map.getSource('corridor-roads') as maplibregl.GeoJSONSource | undefined;
+        corridorSrc?.setData({
+          type: 'Feature',
+          properties: { name: 'Corredor vial real OSRM — Secano Costero' },
+          geometry: {
+            type: 'LineString',
+            coordinates: livePath.coords,
+          },
+        });
+      } catch {
+        // Keep embedded detailed real-road fallback geometry when offline or OSRM times out
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    })();
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeoutId);
     };
   }, [mapReady]);
 
