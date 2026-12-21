@@ -28,6 +28,7 @@ type MapLayerType = 'light' | 'satellite';
 
 const PRESET_LOCALITIES = [
   { label: 'Hito Pañul y Cruce Pañul', lat: -34.478018, lng: -71.956629, sector: 'Sector Pañul' },
+  { label: 'Pueblo de Pañul · Centro Alfarero', lat: -34.495489, lng: -71.96412, sector: 'Pueblo de Pañul' },
   { label: 'Ciruelos', lat: -34.461778, lng: -71.972047, sector: 'Sector Ciruelos' },
   { label: 'Alto Ramírez', lat: -34.481844, lng: -71.904775, sector: 'Alto Ramírez' },
   { label: 'Salinas de Barrancas', lat: -34.501639, lng: -71.986232, sector: 'Salinas de Barrancas' },

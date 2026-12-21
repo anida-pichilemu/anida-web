@@ -59,6 +59,8 @@ interface CorridorLandmark {
   id: string;
   name: string;
   localityTag: string;
+  mapLabel?: string;
+  labelPlacement?: 'top' | 'bottom';
   elevation: string;
   biome: string;
   summary: string;
@@ -79,9 +81,24 @@ const CORRIDOR_LANDMARKS: CorridorLandmark[] = [
     lng: -71.972047,
   },
   {
+    id: 'pueblo-panul',
+    name: 'Pueblo de Pañul · Centro Alfarero',
+    localityTag: 'Pueblo de Pañul',
+    mapLabel: 'Pueblo de Pañul',
+    labelPlacement: 'bottom',
+    elevation: '185 m s. n. m.',
+    biome: 'Centro alfarero tradicional y matorral de arcilla',
+    summary:
+      'Corazón artesanal de la greda en Pañul, rodeado de talleres alfareros familiares y quebradas del secano costero.',
+    lat: -34.495489,
+    lng: -71.96412,
+  },
+  {
     id: 'panul',
     name: 'Hito Pañul y Cruce Pañul',
     localityTag: 'Pañul',
+    mapLabel: 'Hito Pañul',
+    labelPlacement: 'top',
     elevation: '195 m s. n. m.',
     biome: 'Lomeríos de arcilla y matorral esclerófilo',
     summary:
@@ -221,6 +238,7 @@ interface FlightPathData {
 function buildFlightPathData(): FlightPathData {
   const byId = new Map(CORRIDOR_ROAD_SEGMENTS.map((s) => [s.id, s.coords]));
   const rutaI50 = byId.get('ruta-i50') ?? [];
+  const ramalPuebloPanul = byId.get('ramal-pueblo-panul') ?? [];
   const ramal = byId.get('ramal-barrancas-cahuil') ?? [];
   const costaPunta = byId.get('costa-cahuil-punta') ?? [];
   const costaPichilemu = byId.get('costa-punta-pichilemu') ?? [];
@@ -229,8 +247,9 @@ function buildFlightPathData(): FlightPathData {
     arr.map(([lat, lng]) => [lng, lat]);
 
   const rawPoints: Array<[number, number]> = [
-    ...toLngLat(rutaI50.slice(0, 46)),
-    ...toLngLat(ramal),
+    ...toLngLat(rutaI50.slice(0, 36)),
+    ...toLngLat(ramalPuebloPanul),
+    ...toLngLat(ramal.slice(21)),
     ...toLngLat(costaPunta),
     ...toLngLat(costaPunta.slice(-7).reverse()),
     ...toLngLat(costaPichilemu),
@@ -420,7 +439,10 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
   );
 
   const activeLandmark = useMemo(
-    () => CORRIDOR_LANDMARKS.find((s) => s.id === activeLandmarkId) ?? CORRIDOR_LANDMARKS[4],
+    () =>
+      CORRIDOR_LANDMARKS.find((s) => s.id === activeLandmarkId) ??
+      CORRIDOR_LANDMARKS.find((s) => s.id === 'cahuil') ??
+      CORRIDOR_LANDMARKS[0],
     [activeLandmarkId]
   );
 
@@ -730,7 +752,8 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
         setLogLng(lng);
         setLogSource('manual');
 
-        let nearest = CORRIDOR_LANDMARKS[4];
+        let nearest =
+          CORRIDOR_LANDMARKS.find((l) => l.id === 'cahuil') ?? CORRIDOR_LANDMARKS[0];
         let minD = Number.POSITIVE_INFINITY;
         CORRIDOR_LANDMARKS.forEach((loc) => {
           const d = Math.hypot(loc.lat - lat, loc.lng - lng);
@@ -984,7 +1007,7 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
     const matchedSightingIds = new Set<string>();
     const matchedSessionIds = new Set<string>();
 
-    // 1. Corridor Landmarks (7) — anchor circular dot at exact [lng, lat], internal ping span, grouped counter
+    // 1. Corridor Landmarks (8) — anchor circular dot at exact [lng, lat], internal ping span, grouped counter
     CORRIDOR_LANDMARKS.forEach((landmark) => {
       const selected =
         !selectedSightingId && !selectedSoundSessionId && landmark.id === activeLandmarkId;
@@ -1040,13 +1063,17 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
       btn.appendChild(dot);
 
       const label = document.createElement('span');
+      const labelPosClass =
+        landmark.labelPlacement === 'bottom'
+          ? 'absolute top-full left-1/2 mt-1.5'
+          : 'absolute bottom-full left-1/2 mb-1.5';
       label.className = selected
-        ? 'pointer-events-auto absolute bottom-full left-1/2 mb-1.5 max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#c8a642] bg-[#1b362d] px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#fffdf9] shadow-md'
+        ? `pointer-events-auto ${labelPosClass} max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#c8a642] bg-[#1b362d] px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#fffdf9] shadow-md`
         : hasActivity
-          ? 'pointer-events-auto absolute bottom-full left-1/2 mb-1.5 max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#c8a642] bg-[#fffdf9]/95 px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#1b362d] shadow-md'
-          : 'pointer-events-auto absolute bottom-full left-1/2 mb-1.5 max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#e2dac8] bg-[#fffdf9]/95 px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#1b362d] shadow-md';
-      label.textContent =
-        colocatedCount > 0 ? `${landmark.localityTag} · ${colocatedCount}` : landmark.localityTag;
+          ? `pointer-events-auto ${labelPosClass} max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#c8a642] bg-[#fffdf9]/95 px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#1b362d] shadow-md`
+          : `pointer-events-auto ${labelPosClass} max-w-[165px] -translate-x-1/2 truncate whitespace-nowrap rounded-full border border-[#e2dac8] bg-[#fffdf9]/95 px-2.5 py-0.5 font-sans-ui text-[10px] font-bold text-[#1b362d] shadow-md`;
+      const baseLabel = landmark.mapLabel ?? landmark.localityTag;
+      label.textContent = colocatedCount > 0 ? `${baseLabel} · ${colocatedCount}` : baseLabel;
       btn.appendChild(label);
 
       btn.addEventListener('click', (ev) => {
@@ -1320,7 +1347,8 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCurrentGps({ lat, lng });
 
-        let nearest = CORRIDOR_LANDMARKS[4];
+        let nearest =
+          CORRIDOR_LANDMARKS.find((l) => l.id === 'cahuil') ?? CORRIDOR_LANDMARKS[0];
         let minD = Number.POSITIVE_INFINITY;
         CORRIDOR_LANDMARKS.forEach((loc) => {
           const d = Math.hypot(loc.lat - lat, loc.lng - lng);
@@ -1377,7 +1405,8 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
           setLogLng(lng);
           setLogSource('gps');
 
-          let nearest = CORRIDOR_LANDMARKS[4];
+          let nearest =
+            CORRIDOR_LANDMARKS.find((l) => l.id === 'cahuil') ?? CORRIDOR_LANDMARKS[0];
           let minD = Number.POSITIVE_INFINITY;
           CORRIDOR_LANDMARKS.forEach((loc) => {
             const d = Math.hypot(loc.lat - lat, loc.lng - lng);
@@ -1582,8 +1611,8 @@ export const TerritorioView: React.FC<TerritorioViewProps> = ({
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#1b362d]/70 sm:text-sm">
               Explora los lugares exactos donde se han registrado fotografías o escuchas reales con
-              el Bioacústico en el corredor vial entre Ciruelos, Pañul, Alto Ramírez, Salinas de
-              Barrancas, Cáhuil, Punta de Lobos y Pichilemu.
+              el Bioacústico en el corredor vial entre Ciruelos, Pueblo de Pañul, Hito Pañul, Alto
+              Ramírez, Salinas de Barrancas, Cáhuil, Punta de Lobos y Pichilemu.
             </p>
           </div>
 

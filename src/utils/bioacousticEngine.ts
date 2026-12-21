@@ -17,6 +17,7 @@ export const CORRIDOR_LOCALITIES: Array<{
   biome: string;
 }> = [
   { name: 'Pañul', lat: -34.478018, lon: -71.956629, biome: 'Quebradas y alfarería de secano' },
+  { name: 'Pueblo de Pañul', lat: -34.495489, lon: -71.96412, biome: 'Centro alfarero tradicional y quebradas de secano' },
   { name: 'Ciruelos', lat: -34.461778, lon: -71.972047, biome: 'Secano interior y espinales' },
   { name: 'Alto Ramírez', lat: -34.481844, lon: -71.904775, biome: 'Bosque esclerófilo relicto' },
   { name: 'Barrancas', lat: -34.501639, lon: -71.986232, biome: 'Salinas de Barrancas y estero Nilahue' },

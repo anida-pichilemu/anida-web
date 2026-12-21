@@ -23,6 +23,7 @@ interface AdminOfficialSoundSessionsTabProps {
 
 const CORRIDOR_COORDS: Array<{ locality: string; lat: number; lng: number }> = [
   { locality: 'Ciruelos', lat: -34.461778, lng: -71.972047 },
+  { locality: 'Pueblo de Pañul', lat: -34.495489, lng: -71.96412 },
   { locality: 'Pañul', lat: -34.478018, lng: -71.956629 },
   { locality: 'Alto Ramírez', lat: -34.481844, lng: -71.904775 },
   { locality: 'Barrancas', lat: -34.484722, lng: -71.964722 },

@@ -6,6 +6,7 @@ export interface CorridorLocalityPoint {
 
 export const CORRIDOR_LOCALITIES_COORDS: CorridorLocalityPoint[] = [
   { name: 'Ciruelos', lat: -34.461778, lng: -71.972047 },
+  { name: 'Pueblo de Pañul', lat: -34.495489, lng: -71.96412 },
   { name: 'Pañul', lat: -34.478018, lng: -71.956629 },
   { name: 'Alto Ramírez', lat: -34.481844, lng: -71.904775 },
   { name: 'Barrancas', lat: -34.501639, lng: -71.986232 },

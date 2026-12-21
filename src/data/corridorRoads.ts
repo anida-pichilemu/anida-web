@@ -421,6 +421,24 @@ export const CORRIDOR_ROAD_SEGMENTS: CorridorRoadSegment[] = [
     ]
   },
   {
+    "id": "ramal-pueblo-panul",
+    "name": "Camino Hito Pañul – Pueblo de Pañul – Barrancas",
+    "coords": [
+      [
+        -34.478018,
+        -71.956629
+      ],
+      [
+        -34.495489,
+        -71.96412
+      ],
+      [
+        -34.495531,
+        -71.980596
+      ]
+    ]
+  },
+  {
     "id": "ramal-barrancas-cahuil",
     "name": "Camino Pañul – Salinas de Barrancas – Cáhuil",
     "coords": [
