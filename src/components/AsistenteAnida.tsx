@@ -83,19 +83,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       question: '¿Qué es ANIDA?',
       shortLabel: '¿Qué es ANIDA?',
       answer: `¡Qué alegría saludarte! ANIDA es un proyecto vivo de arte, ciencia ciudadana y conservación nacido entre Pañul y Ciruelos. Reunimos ${totalSpeciesCount} especies del secano costero (desde Ciruelos y Alto Ramírez hasta Cáhuil, Punta de Lobos y Pichilemu) en láminas ilustradas, cantos reales y un mapa interactivo para conocer y proteger nuestra biodiversidad.`,
-      keywords: [
-        'anida',
-        'que es',
-        'trata',
-        'consiste',
-        'explicar',
-        'informacion',
-        'quienes',
-        'objetivo',
-        'proposito',
-        'pagina',
-        'web',
-      ],
+      keywords: ['que es anida'],
       actions: [
         {
           label: 'Ir al Álbum',
@@ -116,20 +104,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       question: '¿Cómo funciona la plataforma?',
       shortLabel: '¿Cómo funciona la plataforma?',
       answer: `Es una aventura de ciencia ciudadana en 4 pasos: 1) Activas 'Escuchar aves' en terreno para grabar el paisaje sonoro en vivo, 2) Creas tu álbum gratuito, 3) Desbloqueas las ${totalSpeciesCount} especies mediante tus escuchas en campo o con el Token/PIN de nuestras fichas impresas, y 4) ¡Al completar la colección ganas tu medalla de Explorador/a ANIDA!`,
-      keywords: [
-        'funciona',
-        'funcionamiento',
-        'funcionalidad',
-        'usar',
-        'empezar',
-        'pasos',
-        'guia',
-        'hacer',
-        'sirve',
-        'interes',
-        'medalla',
-        'explorador',
-      ],
+      keywords: ['como funciona la plataforma', 'como funciona anida', 'medalla'],
       actions: [
         {
           label: 'Activar "Escuchar aves"',
@@ -145,28 +120,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       shortLabel: '¿Cómo desbloqueo una lámina?',
       answer:
         "¡Tienes dos formas de darle color a tu Álbum! La primera es salir a explorar y presionar 'Escuchar aves' en esta web para grabar y registrar los cantos reales en terreno. La segunda es ingresando el Token y PIN (o escaneando el QR) de nuestras fichas artesanales impresas en 'Tengo un código'.",
-      keywords: [
-        'desbloquear',
-        'desbloqueo',
-        'bloquear',
-        'lamina',
-        'laminas',
-        'ficha',
-        'fichas',
-        'escuchar',
-        'grabar',
-        'sonido',
-        'sonidos',
-        'canto',
-        'cantos',
-        'campo',
-        'token',
-        'tokens',
-        'pin',
-        'codigo',
-        'qr',
-        'gris',
-      ],
+      keywords: ['token', 'tokens', 'pin', 'qr', 'codigo', 'desbloquear', 'desbloqueo'],
       actions: [
         {
           label: 'Ingresar Token/PIN',
@@ -182,22 +136,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       shortLabel: '¿Cómo explorar el mapa de Territorio?',
       answer:
         'En la pestaña Territorio puedes recorrer nuestro mapa vivo desde los cerros de Ciruelos, Pañul y Alto Ramírez hasta las salinas de Barrancas, Cáhuil, Punta de Lobos y Pichilemu. Allí descubrirás los puntos clave del corredor y la fauna que habita cada rincón.',
-      keywords: [
-        'mapa',
-        'territorio',
-        'ruta',
-        'rutas',
-        'donde',
-        'panul',
-        'ciruelos',
-        'pichilemu',
-        'cahuil',
-        'barrancas',
-        'punta de lobos',
-        'alto ramirez',
-        'lugares',
-        'sectores',
-      ],
+      keywords: ['mapa', 'territorio'],
       actions: [
         {
           label: 'Abrir Territorio',
@@ -213,18 +152,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       shortLabel: '¿Funciona sin internet en terreno?',
       answer:
         '¡Sí! Sabemos que en los cerros y quebradas del secano costero la señal va y viene. ANIDA está diseñada como aplicación web offline: una vez cargada, puedes revisar tus láminas desbloqueadas, escuchar sus cantos y consultar el mapa incluso sin conexión.',
-      keywords: [
-        'offline',
-        'sin internet',
-        'internet',
-        'senal',
-        'conexion',
-        'datos',
-        'descargar',
-        'rural',
-        'cerro',
-        'app',
-      ],
+      keywords: ['offline', 'sin internet', 'sin conexion', 'sin senal'],
       actions: [
         {
           label: 'Ir al Álbum',
@@ -241,17 +169,7 @@ function createKnowledgeBase(totalSpeciesCount: number): LocalKnowledgeItem[] {
       shortLabel: 'El Chucao, invitado especial',
       answer:
         "¡Buen ojo naturalista! El Chucao es un ave emblemática de los bosques templados del sur de Chile que se 'infiltró' en nuestro álbum como un invitado especial fuera de su región habitual. Es un guiño para poner a prueba tu oído y curiosidad frente a las especies nativas del secano costero.",
-      keywords: [
-        'chucao',
-        'sur',
-        'infiltro',
-        'infiltrado',
-        'region',
-        'fuera',
-        'invitado',
-        'huehue',
-        'bosque',
-      ],
+      keywords: ['chucao', 'huehue'],
       actions: [
         {
           label: 'Ver láminas del Álbum',
@@ -280,7 +198,7 @@ function findLocalKnowledgeMatch(
 
   for (const item of items) {
     const normQ = normalizeQuery(item.question);
-    if (norm === normQ || (normQ.includes(norm) && norm.length >= 8)) {
+    if (norm === normQ) {
       return item;
     }
 
