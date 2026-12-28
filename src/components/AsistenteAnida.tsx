@@ -259,11 +259,11 @@ function renderActionIcon(icon: QuickActionLink['icon']) {
 }
 
 /**
- * Renderiza **negritas** y listas con `- ` usando únicamente nodos JSX seguros
- * (sin dangerouslySetInnerHTML), evitando cualquier inyección HTML.
+ * Renderiza **negritas** (eliminando **) y listas con `- ` o `* ` usando únicamente
+ * nodos JSX seguros (sin dangerouslySetInnerHTML), evitando cualquier inyección HTML.
  */
 function renderInlineBold(text: string, keyPrefix: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
+  const parts = text.split(/(\*\*(?:(?!\*\*).)+\*\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
@@ -290,7 +290,7 @@ function renderAssistantMessageText(rawText: string, messageId: string): React.R
     blocks.push(
       <ul
         key={`${messageId}-ul-${listIndex}`}
-        className="list-disc space-y-1 pl-4 marker:text-[#8c5a3c]"
+        className="list-disc space-y-1.5 py-0.5 pl-4 marker:text-[#8c5a3c]"
       >
         {pendingBullets.map((item, itemIdx) => (
           <li key={`${messageId}-li-${listIndex}-${itemIdx}`} className="leading-relaxed">
@@ -303,9 +303,9 @@ function renderAssistantMessageText(rawText: string, messageId: string): React.R
   };
 
   lines.forEach((line, lineIdx) => {
-    const bulletMatch = line.match(/^\s*-\s+(.*)$/);
+    const bulletMatch = line.match(/^\s*[-*•]\s+(.*)$/);
     if (bulletMatch) {
-      pendingBullets.push(bulletMatch[1]);
+      pendingBullets.push(bulletMatch[1].trim());
       return;
     }
 
@@ -326,7 +326,7 @@ function renderAssistantMessageText(rawText: string, messageId: string): React.R
     return null;
   }
 
-  return <div className="space-y-1.5">{blocks}</div>;
+  return <div className="space-y-2">{blocks}</div>;
 }
 
 export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
