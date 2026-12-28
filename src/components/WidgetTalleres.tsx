@@ -148,7 +148,7 @@ export const WidgetTalleres: React.FC<WidgetTalleresProps> = ({ talleres, whatsa
 
   return (
     <div
-      className="fixed bottom-5 left-5 z-[9998] flex flex-col items-start font-sans-ui"
+      className="fixed bottom-[84px] left-5 z-[9998] flex flex-col items-start font-sans-ui md:bottom-5"
       aria-live="polite"
     >
       {/* Anchored naturalist card (no modal popup) */}
@@ -158,7 +158,7 @@ export const WidgetTalleres: React.FC<WidgetTalleresProps> = ({ talleres, whatsa
           role="dialog"
           aria-modal="false"
           aria-label="Próximos Talleres ANIDA"
-          className="mb-3 flex max-h-[min(560px,calc(100vh-110px))] w-[min(368px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d] shadow-[0_18px_48px_rgba(27,54,45,0.22)]"
+          className="mb-3 flex max-h-[min(560px,calc(100vh-160px))] w-[min(368px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d] shadow-[0_18px_48px_rgba(27,54,45,0.22)] md:max-h-[min(560px,calc(100vh-110px))]"
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#c8a642]/30 bg-[#8c5a3c] px-4 py-3 text-[#faf8f2]">
             <div className="min-w-0">

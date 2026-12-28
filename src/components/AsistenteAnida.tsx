@@ -831,7 +831,7 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
 
   return (
     <div
-      className="fixed bottom-5 right-5 z-[9999] flex flex-col items-end font-sans-ui"
+      className="fixed right-5 bottom-[84px] z-[9999] flex flex-col items-end font-sans-ui md:bottom-5"
       aria-live="polite"
     >
       {/* Floating Help Panel */}
@@ -841,7 +841,7 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
           role="dialog"
           aria-modal="false"
           aria-label="Ayuda rápida ¿Cómo funciona ANIDA?"
-          className="mb-3 flex max-h-[min(580px,calc(100vh-110px))] w-[min(372px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d] shadow-[0_18px_48px_rgba(27,54,45,0.22)]"
+          className="mb-3 flex max-h-[min(580px,calc(100vh-160px))] w-[min(372px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-[#e2dac8] bg-[#fffdf9] text-[#1b362d] shadow-[0_18px_48px_rgba(27,54,45,0.22)] md:max-h-[min(580px,calc(100vh-110px))]"
         >
           {/* Editorial Forest Header */}
           <div className="flex items-center justify-between gap-3 border-b border-[#c8a642]/30 bg-[#1b362d] px-4 py-3 text-[#fffdf9]">
