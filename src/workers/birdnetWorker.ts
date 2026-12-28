@@ -1,20 +1,18 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { CHILEAN_BIRD_SCIENTIFIC_SET } from '../data/chileanBirds';
+import {
+  BIRDNET_ASSET_SPECS,
+  BIRDNET_MODEL_URLS,
+  clearBirdNetOfflineCache,
+  fetchAndCacheBirdNetAsset,
+  isBirdNetFullyCached,
+  parseBirdNetLabelsText,
+  readParsedLabelsJson,
+  saveParsedLabelsJson,
+  toStandaloneArrayBuffer,
+} from '../utils/birdnetOfflineCache';
 
-export const BIRDNET_MODEL_URLS = {
-  audioModel: '/api/birdnet-asset?file=audio',
-  audioModelFallback:
-    'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/BirdNET_v2.4_int8_arm_foldconv.onnx',
-  metaModel: '/api/birdnet-asset?file=meta',
-  metaModelFallback:
-    'https://huggingface.co/justinchuby/BirdNET-onnx/resolve/main/birdnet_data_model.onnx',
-  labels: '/api/birdnet-asset?file=labels',
-  labelsFallback: 'https://huggingface.co/tphakala/BirdNET-v2.4/resolve/main/labels.txt',
-  ortWasmBinary:
-    'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm',
-} as const;
-
-const CACHE_NAME = 'anida-birdnet-v24-cache-v1';
+export { BIRDNET_MODEL_URLS };
 
 // BirdNET-v2.4 non-avian classes filtered from wildlife cards (reported quietly as ambient tag)
 const NON_BIRD_CLASS_SET = new Set([
@@ -82,159 +80,14 @@ let parsedLabels: BirdNetParsedLabel[] = [];
 let cachedOccurrenceMask: Float32Array | null = null;
 let lastMetaKey = '';
 let initPromise: Promise<void> | null = null;
+let ortMjsBlobUrl: string | null = null;
 
 function postMsg(payload: unknown): void {
   self.postMessage(payload);
 }
 
-async function fetchCachedBytes(
-  url: string,
-  expectedBytes: number,
-  stageLabel: string,
-  progressStart: number,
-  progressSpan: number,
-  mimeType: string,
-  fallbackUrl?: string
-): Promise<Uint8Array> {
-  const hasCacheApi = typeof caches !== 'undefined';
-  const candidateUrls = fallbackUrl ? [url, fallbackUrl] : [url];
-
-  if (hasCacheApi) {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      for (const candidate of candidateUrls) {
-        const hit = await cache.match(candidate);
-        if (hit) {
-          const buf = await hit.arrayBuffer();
-          if (buf.byteLength > 0) {
-            postMsg({
-              type: 'progress',
-              pct: Math.round(progressStart + progressSpan),
-              stage: `${stageLabel} (desde caché offline)`,
-              fromCache: true,
-            });
-            return new Uint8Array(buf);
-          }
-        }
-      }
-    } catch {
-      // Cache lookup failed cleanly; fallback to network
-    }
-  }
-
-  postMsg({
-    type: 'progress',
-    pct: Math.round(progressStart),
-    stage: stageLabel,
-    fromCache: false,
-  });
-
-  let response: Response | null = null;
-  let lastFetchError = '';
-  for (const candidate of candidateUrls) {
-    try {
-      const isCrossOrigin = /^https?:\/\//i.test(candidate);
-      const res = await fetch(candidate, isCrossOrigin ? { mode: 'cors' } : undefined);
-      if (res.ok) {
-        response = res;
-        break;
-      }
-      lastFetchError = `HTTP ${res.status}`;
-    } catch (err) {
-      lastFetchError = err instanceof Error ? err.message : 'Error de red';
-    }
-  }
-
-  if (!response) {
-    throw new Error(`No se pudo descargar ${stageLabel} (${lastFetchError || 'red no disponible'})`);
-  }
-
-  const contentLengthHeader = response.headers.get('content-length');
-  const totalBytes = contentLengthHeader ? Number(contentLengthHeader) : expectedBytes;
-
-  let bytes: Uint8Array;
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    let lastReport = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        received += value.byteLength;
-        const now = performance.now();
-        if (now - lastReport > 140) {
-          lastReport = now;
-          const ratio = totalBytes > 0 ? Math.min(1, received / totalBytes) : 0.5;
-          const mbRec = (received / (1024 * 1024)).toFixed(1);
-          const mbTot = totalBytes > 0 ? (totalBytes / (1024 * 1024)).toFixed(1) : '?';
-          postMsg({
-            type: 'progress',
-            pct: Math.round(progressStart + ratio * progressSpan),
-            stage: `${stageLabel} (${mbRec} / ${mbTot} MB)`,
-            fromCache: false,
-          });
-        }
-      }
-    }
-
-    bytes = new Uint8Array(received);
-    let offset = 0;
-    for (const c of chunks) {
-      bytes.set(c, offset);
-      offset += c.byteLength;
-    }
-  } else {
-    const buf = await response.arrayBuffer();
-    bytes = new Uint8Array(buf);
-  }
-
-  if (hasCacheApi) {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      await cache.put(
-        url,
-        new Response(copy.buffer, {
-          status: 200,
-          headers: { 'Content-Type': mimeType },
-        })
-      );
-    } catch {
-      // Quota or private-browsing storage guard
-    }
-  }
-
-  postMsg({
-    type: 'progress',
-    pct: Math.round(progressStart + progressSpan),
-    stage: `${stageLabel} completado`,
-    fromCache: false,
-  });
-
-  return bytes;
-}
-
-async function checkOfflineCache(): Promise<boolean> {
-  if (typeof caches === 'undefined') return false;
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    const [hasAudio, hasAudioFb, hasMeta, hasMetaFb, hasLabels, hasLabelsFb] = await Promise.all([
-      cache.match(BIRDNET_MODEL_URLS.audioModel),
-      cache.match(BIRDNET_MODEL_URLS.audioModelFallback),
-      cache.match(BIRDNET_MODEL_URLS.metaModel),
-      cache.match(BIRDNET_MODEL_URLS.metaModelFallback),
-      cache.match(BIRDNET_MODEL_URLS.labels),
-      cache.match(BIRDNET_MODEL_URLS.labelsFallback),
-    ]);
-    return Boolean((hasAudio || hasAudioFb) && (hasMeta || hasMetaFb) && (hasLabels || hasLabelsFb));
-  } catch {
-    return false;
-  }
+function reportProgress(pct: number, stage: string, fromCache: boolean): void {
+  postMsg({ type: 'progress', pct, stage, fromCache });
 }
 
 async function ensureInitialized(): Promise<void> {
@@ -243,75 +96,62 @@ async function ensureInitialized(): Promise<void> {
 
   initPromise = (async () => {
     try {
-      ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.proxy = false;
 
-      // Warm ORT WASM runtime into Cache Storage cleanly for offline PWA
-      const wasmBytes = await fetchCachedBytes(
-        BIRDNET_MODEL_URLS.ortWasmBinary,
-        2_800_000,
-        'Preparando motor WebAssembly SIMD',
-        2,
-        8,
-        'application/wasm'
+      // 1. Load Emscripten JS loader (.mjs) from local cache first and serve via Blob URL
+      const { bytes: mjsBytes } = await fetchAndCacheBirdNetAsset(
+        BIRDNET_ASSET_SPECS.ortMjs,
+        (info) => reportProgress(info.pct, info.stage, info.fromCache)
       );
-      if (wasmBytes && wasmBytes.byteLength > 0) {
-        ort.env.wasm.wasmBinary = wasmBytes.buffer;
+      if (ortMjsBlobUrl) {
+        URL.revokeObjectURL(ortMjsBlobUrl);
       }
-
-      const labelsBytes = await fetchCachedBytes(
-        BIRDNET_MODEL_URLS.labels,
-        290_000,
-        'Cargando taxonomía global (6.522 especies)',
-        12,
-        6,
-        'text/plain; charset=utf-8',
-        BIRDNET_MODEL_URLS.labelsFallback
+      ortMjsBlobUrl = URL.createObjectURL(
+        new Blob([toStandaloneArrayBuffer(mjsBytes)], { type: 'text/javascript' })
       );
-      const labelsText = new TextDecoder('utf-8').decode(labelsBytes);
-      parsedLabels = labelsText
-        .trim()
-        .split(/\r?\n/)
-        .map((line) => {
-          const clean = line.trim();
-          const sepIdx = clean.indexOf('_');
-          const scientificName = sepIdx >= 0 ? clean.slice(0, sepIdx).trim() : clean;
-          const commonNameEn = sepIdx >= 0 ? clean.slice(sepIdx + 1).trim() : clean;
-          return {
-            raw: clean,
-            scientificName,
-            commonNameEn,
-            isNonBirdNoise: NON_BIRD_CLASS_SET.has(scientificName.toLowerCase()),
-          };
-        });
+      ort.env.wasm.wasmPaths = { mjs: ortMjsBlobUrl };
 
-      const metaBytes = await fetchCachedBytes(
-        BIRDNET_MODEL_URLS.metaModel,
-        14_100_000,
-        'Descargando filtro geográfico MData V2.4',
-        18,
-        24,
-        'application/octet-stream',
-        BIRDNET_MODEL_URLS.metaModelFallback
+      // 2. Load WebAssembly binary (.wasm) from local cache first and pass in-memory buffer
+      const { bytes: wasmBytes } = await fetchAndCacheBirdNetAsset(
+        BIRDNET_ASSET_SPECS.ortWasm,
+        (info) => reportProgress(info.pct, info.stage, info.fromCache)
       );
+      ort.env.wasm.wasmBinary = toStandaloneArrayBuffer(wasmBytes);
 
-      const audioBytes = await fetchCachedBytes(
-        BIRDNET_MODEL_URLS.audioModel,
-        32_260_000,
-        'Descargando red neuronal BirdNET V2.4 (6K)',
-        42,
-        48,
-        'application/octet-stream',
-        BIRDNET_MODEL_URLS.audioModelFallback
+      // 3. Load species labels directly from cached JSON first (zero network), else fetch & cache both .txt + JSON
+      let labelEntries = await readParsedLabelsJson();
+      if (labelEntries && labelEntries.length > 0) {
+        reportProgress(24, 'Cargando etiquetas JSON (desde caché offline)', true);
+      } else {
+        const { bytes: labelsBytes } = await fetchAndCacheBirdNetAsset(
+          BIRDNET_ASSET_SPECS.labels,
+          (info) => reportProgress(info.pct, info.stage, info.fromCache)
+        );
+        const labelsText = new TextDecoder('utf-8').decode(labelsBytes);
+        labelEntries = parseBirdNetLabelsText(labelsText);
+        await saveParsedLabelsJson(labelEntries);
+      }
+      parsedLabels = labelEntries.map((entry) => ({
+        raw: entry.raw,
+        scientificName: entry.scientificName,
+        commonNameEn: entry.commonNameEn,
+        isNonBirdNoise: NON_BIRD_CLASS_SET.has(entry.scientificName.toLowerCase()),
+      }));
+
+      // 4. Load MData geographic filter (.onnx) strictly cache-first
+      const { bytes: metaBytes } = await fetchAndCacheBirdNetAsset(
+        BIRDNET_ASSET_SPECS.meta,
+        (info) => reportProgress(info.pct, info.stage, info.fromCache)
       );
 
-      postMsg({
-        type: 'progress',
-        pct: 93,
-        stage: 'Compilando grafos neuronales en memoria...',
-        fromCache: false,
-      });
+      // 5. Load BirdNET V2.4 audio classifier (.onnx) strictly cache-first
+      const { bytes: audioBytes } = await fetchAndCacheBirdNetAsset(
+        BIRDNET_ASSET_SPECS.audio,
+        (info) => reportProgress(info.pct, info.stage, info.fromCache)
+      );
+
+      reportProgress(93, 'Compilando grafos neuronales desde caché...', true);
 
       metaSession = await ort.InferenceSession.create(metaBytes, {
         executionProviders: ['wasm'],
@@ -323,12 +163,7 @@ async function ensureInitialized(): Promise<void> {
         graphOptimizationLevel: 'all',
       });
 
-      postMsg({
-        type: 'progress',
-        pct: 100,
-        stage: 'BirdNET V2.4 operativo',
-        fromCache: true,
-      });
+      reportProgress(100, 'BirdNET V2.4 operativo offline', true);
 
       postMsg({
         type: 'ready',
@@ -390,14 +225,16 @@ self.onmessage = async (event: MessageEvent<WorkerIncomingMessage>) => {
 
   try {
     if (msg.type === 'check_cache') {
-      const cached = await checkOfflineCache();
+      const cached = await isBirdNetFullyCached();
       postMsg({ type: 'cache_status', cachedOffline: cached });
       return;
     }
 
     if (msg.type === 'clear_cache') {
-      if (typeof caches !== 'undefined') {
-        await caches.delete(CACHE_NAME);
+      await clearBirdNetOfflineCache();
+      if (ortMjsBlobUrl) {
+        URL.revokeObjectURL(ortMjsBlobUrl);
+        ortMjsBlobUrl = null;
       }
       audioSession = null;
       metaSession = null;

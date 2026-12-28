@@ -2973,6 +2973,89 @@ async function startServer() {
   });
 
   // ---------------------------------------------------------------------------
+  // Floating Naturalist Help Widget Proxy (Level 2 Gemini API fallback)
+  // ---------------------------------------------------------------------------
+  const ASSISTANT_RATE_LIMIT = new Map<string, { count: number; resetAt: number }>();
+  const ASSISTANT_SYSTEM_INSTRUCTION = [
+    'Eres el anfitrión naturalista de ANIDA Web, un proyecto social de arte, ciencia ciudadana y conservación nacido entre Pañul y Ciruelos en el corredor biocultural del secano costero (desde Ciruelos, Pañul y Alto Ramírez hasta las salinas, humedales y borde costero de Barrancas, Cáhuil, Punta de Lobos y Pichilemu, Región de O’Higgins, Chile).',
+    'Guíate por el lema: "Solo se ama lo que se conoce, y se protege lo que se ama".',
+    'Habla únicamente de esta plataforma web: Álbum gratuito de 34 especies, escucha bioacústica de aves en vivo ("Escuchar aves"), desbloqueo de láminas por escucha en campo o por fichas físicas artesanales con Token/PIN (o QR) en "Tengo un código", medalla de Explorador/a ANIDA, mapa interactivo de Territorio y uso offline.',
+    'No menciones realidad virtual, recorridos 360 ni otras plataformas o herramientas externas. Limita tus referencias geográficas exclusivamente a Ciruelos, Pañul, Alto Ramírez, Barrancas, Cáhuil, Punta de Lobos y Pichilemu.',
+    'Si preguntan por el Chucao, explica con entusiasmo y humor naturalista que efectivamente es un ave de los bosques del sur de Chile que se \'infiltró\' en el álbum de ANIDA como una especie invitada fuera de la región.',
+    'Si te preguntan algo ajeno a esta web o al secano costero, redirige amablemente hacia las funciones de ANIDA.',
+    'Responde SIEMPRE en español, con calidez, cercanía y rigor naturalista, en máximo 3 a 4 líneas breves sin listas largas ni markdown, invitando a dar un paso dentro de la web.',
+  ].join(' ');
+
+  app.post('/api/asistente', async (req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      return res.status(503).json({
+        ok: false,
+        message: 'La consulta en línea no está disponible en este momento.',
+      });
+    }
+
+    const question =
+      typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+    if (!question || question.length > 400) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Escribe una pregunta válida (máximo 400 caracteres).',
+      });
+    }
+
+    const clientIp = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'local')
+      .split(',')[0]
+      .trim();
+    const now = Date.now();
+    const rate = ASSISTANT_RATE_LIMIT.get(clientIp);
+    if (!rate || now >= rate.resetAt) {
+      ASSISTANT_RATE_LIMIT.set(clientIp, { count: 1, resetAt: now + 60_000 });
+    } else if (rate.count >= 20) {
+      return res.status(429).json({
+        ok: false,
+        message: 'Has enviado varias consultas seguidas. Intenta en un minuto o escríbenos por WhatsApp.',
+      });
+    } else {
+      rate.count += 1;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-2.5-flash',
+        input: question,
+        system_instruction: ASSISTANT_SYSTEM_INSTRUCTION,
+        store: false,
+      });
+
+      const answer = (interaction.output_text ?? '').trim();
+      if (!answer) {
+        return res.status(502).json({
+          ok: false,
+          message: 'No se recibió una respuesta válida del asistente.',
+        });
+      }
+
+      return res.json({ ok: true, answer });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error consultando el asistente.';
+      return res.status(502).json({
+        ok: false,
+        message: `No fue posible responder en línea: ${msg}`,
+      });
+    }
+  });
+
+  // ---------------------------------------------------------------------------
   // Public Field Sightings & Photo/Sound Events (Shareable Places on Map)
   // ---------------------------------------------------------------------------
   app.get('/api/sightings', (_req, res) => {

@@ -919,7 +919,7 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
           worker.postMessage({ type: 'init' });
         } else {
           setEngineStatus('not_cached');
-          setEngineStage('Requiere descarga (44 MB)');
+          setEngineStage('Requiere descarga (~61 MB)');
         }
         return;
       }
@@ -970,9 +970,17 @@ export const EscucharView: React.FC<EscucharViewProps> = ({
       }
     };
 
+    const handleExternalCacheUpdate = () => {
+      if (engineStatusRef.current !== 'ready' && engineStatusRef.current !== 'loading') {
+        worker.postMessage({ type: 'check_cache' });
+      }
+    };
+    window.addEventListener('anida-birdnet-cache-updated', handleExternalCacheUpdate);
+
     worker.postMessage({ type: 'check_cache' });
 
     return () => {
+      window.removeEventListener('anida-birdnet-cache-updated', handleExternalCacheUpdate);
       worker.terminate();
       workerRef.current = null;
     };

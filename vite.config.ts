@@ -66,6 +66,20 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /\/api\/birdnet-asset/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'anida-birdnet-v24-cache-v1',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/pub-34fe6b1e51fa4908bdbed0e03b3d0965\.r2\.dev\/.*/i,
               handler: 'StaleWhileRevalidate',
               options: {

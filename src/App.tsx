@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AdminModal, type SpeciesLayoutPatch } from './components/AdminModal';
 import { AnidaIsotipo, AnidaLogoLockup } from './components/AnidaBrand';
+import { AsistenteAnida, type AnidaNavTarget } from './components/AsistenteAnida';
 import { EscucharView } from './components/EscucharView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PortadaAlbum } from './components/PortadaAlbum';
@@ -1231,7 +1232,7 @@ export default function App() {
         )}
 
         {activeTab === 'album' && (
-          <section aria-label="Álbum naturalista">
+          <section id="seccion-album" aria-label="Álbum naturalista">
             {/* Portada Schema (Manifesto, 4 Pilares, Callout, Qué es ANIDA, Progress Bar, Series Strip) */}
             <PortadaAlbum
               speciesList={speciesList}
@@ -1280,7 +1281,7 @@ export default function App() {
             />
 
             {/* Collection Controls, Search & Quick Filters */}
-            <div ref={collectionRef} className="mt-6 space-y-3">
+            <div id="coleccion-especies" ref={collectionRef} className="mt-6 space-y-3 scroll-mt-4">
               {/* Quick Filters + Instant Search Row */}
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div
@@ -1512,44 +1513,48 @@ export default function App() {
         )}
 
         {activeTab === 'escuchar' && (
-          <EscucharView
-            speciesList={speciesList}
-            unlockedIds={unlockedIds}
-            onRequestUnlock={handleRequestUnlock}
-            onZoomSpecies={handleZoomSpecies}
-            onOpenTempAnidaPreview={handleOpenTempAnidaPreview}
-            activeTempPreviewSpeciesId={tempPreview?.species.id ?? null}
-            activeTempPreviewRemainingSec={tempPreview?.remainingSec ?? null}
-            exhaustedTempPreviewIds={exhaustedTempPreviewIds}
-            initialSessionId={sharedSessionId || undefined}
-            initialSpeciesKey={sharedSpeciesKey || undefined}
-            initialSeekSec={sharedSeekSec}
-            onAddSighting={handleAddSighting}
-            onOpenTerritorioSession={(sid) => {
-              setSharedTerritorioSessionId(sid);
-              setActiveTab('territorio');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <div id="seccion-escuchar">
+            <EscucharView
+              speciesList={speciesList}
+              unlockedIds={unlockedIds}
+              onRequestUnlock={handleRequestUnlock}
+              onZoomSpecies={handleZoomSpecies}
+              onOpenTempAnidaPreview={handleOpenTempAnidaPreview}
+              activeTempPreviewSpeciesId={tempPreview?.species.id ?? null}
+              activeTempPreviewRemainingSec={tempPreview?.remainingSec ?? null}
+              exhaustedTempPreviewIds={exhaustedTempPreviewIds}
+              initialSessionId={sharedSessionId || undefined}
+              initialSpeciesKey={sharedSpeciesKey || undefined}
+              initialSeekSec={sharedSeekSec}
+              onAddSighting={handleAddSighting}
+              onOpenTerritorioSession={(sid) => {
+                setSharedTerritorioSessionId(sid);
+                setActiveTab('territorio');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </div>
         )}
 
         {activeTab === 'territorio' && (
-          <TerritorioView
-            speciesList={speciesList}
-            unlockedIds={unlockedIds}
-            userSightings={userSightings}
-            onAddSighting={handleAddSighting}
-            workshopContact={workshopContact}
-            initialSightingId={sharedSightingId || undefined}
-            initialSoundSessionId={sharedTerritorioSessionId || undefined}
-            onOpenSoundSession={(sid) => {
-              setSharedSessionId(sid);
-              setSharedSpeciesKey('');
-              setSharedSeekSec(null);
-              setActiveTab('escuchar');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <div id="seccion-territorio">
+            <TerritorioView
+              speciesList={speciesList}
+              unlockedIds={unlockedIds}
+              userSightings={userSightings}
+              onAddSighting={handleAddSighting}
+              workshopContact={workshopContact}
+              initialSightingId={sharedSightingId || undefined}
+              initialSoundSessionId={sharedTerritorioSessionId || undefined}
+              onOpenSoundSession={(sid) => {
+                setSharedSessionId(sid);
+                setSharedSpeciesKey('');
+                setSharedSeekSec(null);
+                setActiveTab('escuchar');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </div>
         )}
 
         {/* Quiet Editorial Colophon (triple tap opens hidden Admin) */}
@@ -1813,6 +1818,29 @@ export default function App() {
         onMarkSightingsSynced={handleMarkSightingsSynced}
       />
       <OfflineIndicator />
+      <AsistenteAnida
+        whatsappNumber={workshopContact.whatsapp}
+        totalSpeciesCount={speciesList.length || TOTAL_ARCHIVE_SPECIES_COUNT}
+        onNavigate={(target: AnidaNavTarget) => {
+          if (target === 'registro') {
+            handleRequestUnlock(null, 'unlock');
+            return;
+          }
+          if (target === 'coleccion') {
+            if (activeTab !== 'album') {
+              handleTabChange('album');
+              window.setTimeout(() => {
+                collectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 120);
+            } else {
+              collectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            return;
+          }
+          handleTabChange(target);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
     </div>
   );
 }
