@@ -342,47 +342,173 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [adminKey, setAdminKey] = useState<string>(() => {
-    try {
-      return sessionStorage.getItem(SESSION_ADMIN_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
+  const [adminKey, setAdminKey] = useState<string>('');
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [adminKeyDraft, setAdminKeyDraft] = useState('');
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
+  const [adminVerifying, setAdminVerifying] = useState(false);
+  const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const freeInputRef = useRef<HTMLInputElement | null>(null);
 
   const isTrainingActive = adminModeEnabled && adminKey.trim().length > 0;
 
-  const saveAdminKey = (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const cleaned = adminKeyDraft.trim();
-    if (!cleaned) return;
+  const readStoredAdminKey = (): string => {
     try {
-      sessionStorage.setItem(SESSION_ADMIN_KEY, cleaned);
+      return (
+        sessionStorage.getItem(SESSION_ADMIN_KEY)?.trim() ||
+        localStorage.getItem(SESSION_ADMIN_KEY)?.trim() ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  };
+
+  const removeStoredAdminKey = () => {
+    try {
+      sessionStorage.removeItem(SESSION_ADMIN_KEY);
+      localStorage.removeItem(SESSION_ADMIN_KEY);
     } catch {
       // ignore storage errors
     }
-    setAdminKey(cleaned);
-    setAdminKeyDraft('');
-    setAdminModeEnabled(true);
-    setAdminPanelOpen(false);
   };
 
   const clearAdminKey = () => {
-    try {
-      sessionStorage.removeItem(SESSION_ADMIN_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    removeStoredAdminKey();
     setAdminKey('');
     setAdminModeEnabled(false);
     setAdminPanelOpen(false);
+    setAdminAuthError(null);
   };
+
+  const verifyAndEnableAdminMode = async (candidateKey: string, openFormOnFail: boolean) => {
+    const cleaned = candidateKey.trim();
+    if (!cleaned) {
+      removeStoredAdminKey();
+      setAdminKey('');
+      setAdminModeEnabled(false);
+      setAdminAuthError('Clave maestra incorrecta');
+      if (openFormOnFail) setAdminPanelOpen(true);
+      return false;
+    }
+
+    setAdminVerifying(true);
+    setAdminAuthError(null);
+    try {
+      const resp = await fetch('/api/asistente/admin', {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+          'x-admin-key': cleaned,
+        },
+      });
+
+      if (resp.ok) {
+        try {
+          sessionStorage.setItem(SESSION_ADMIN_KEY, cleaned);
+        } catch {
+          // ignore storage errors
+        }
+        setAdminKey(cleaned);
+        setAdminKeyDraft('');
+        setAdminModeEnabled(true);
+        setAdminPanelOpen(false);
+        setAdminAuthError(null);
+        return true;
+      }
+
+      removeStoredAdminKey();
+      setAdminKey('');
+      setAdminModeEnabled(false);
+      setAdminAuthError(
+        resp.status === 401 || resp.status === 403
+          ? 'Clave maestra incorrecta'
+          : 'No se pudo verificar la clave en el servidor.'
+      );
+      if (openFormOnFail) setAdminPanelOpen(true);
+      return false;
+    } catch {
+      setAdminModeEnabled(false);
+      setAdminAuthError('No se pudo verificar la clave en el servidor.');
+      if (openFormOnFail) setAdminPanelOpen(true);
+      return false;
+    } finally {
+      setAdminVerifying(false);
+    }
+  };
+
+  const saveAdminKey = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    void verifyAndEnableAdminMode(adminKeyDraft, true);
+  };
+
+  const handleToggleAdminLock = () => {
+    if (adminVerifying) return;
+    if (isTrainingActive) {
+      setAdminModeEnabled(false);
+      setAdminAuthError(null);
+      return;
+    }
+    const stored = readStoredAdminKey();
+    if (stored) {
+      void verifyAndEnableAdminMode(stored, true);
+      return;
+    }
+    setAdminAuthError(null);
+    setAdminPanelOpen((prev) => !prev);
+  };
+
+  useEffect(() => {
+    const onAdminSessionChanged = (ev: Event) => {
+      const customEv = ev as CustomEvent<{ active?: boolean }>;
+      if (customEv.detail?.active === false) {
+        setAdminKey('');
+        setAdminModeEnabled(false);
+        setAdminPanelOpen(false);
+        setAdminAuthError(null);
+        return;
+      }
+      if (customEv.detail?.active === true) {
+        const stored = readStoredAdminKey();
+        if (stored) {
+          void verifyAndEnableAdminMode(stored, false);
+        }
+      }
+    };
+
+    const onStorageChange = (ev: StorageEvent) => {
+      if (ev.key === SESSION_ADMIN_KEY && !ev.newValue) {
+        setAdminKey('');
+        setAdminModeEnabled(false);
+        setAdminPanelOpen(false);
+        setAdminAuthError(null);
+      }
+    };
+
+    window.addEventListener('anida-admin-session-changed', onAdminSessionChanged);
+    window.addEventListener('storage', onStorageChange);
+    return () => {
+      window.removeEventListener('anida-admin-session-changed', onAdminSessionChanged);
+      window.removeEventListener('storage', onStorageChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const stored = readStoredAdminKey();
+    if (!stored) {
+      if (adminKey || adminModeEnabled) {
+        setAdminKey('');
+        setAdminModeEnabled(false);
+      }
+      return;
+    }
+    if (!adminModeEnabled && !adminKey) {
+      void verifyAndEnableAdminMode(stored, false);
+    }
+  }, [open]);
 
   const knowledgeBase = useMemo(
     () => createKnowledgeBase(totalSpeciesCount),
@@ -743,33 +869,23 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => {
-                  if (adminKey) {
-                    if (adminModeEnabled) {
-                      setAdminModeEnabled(false);
-                    } else {
-                      setAdminModeEnabled(true);
-                      setAdminPanelOpen(false);
-                    }
-                  } else {
-                    setAdminPanelOpen((prev) => !prev);
-                  }
-                }}
+                disabled={adminVerifying}
+                onClick={handleToggleAdminLock}
                 title={
                   isTrainingActive
                     ? 'Modo entrenamiento activo (clic para desactivar)'
-                    : adminKey
-                      ? 'Activar modo entrenamiento admin'
-                      : 'Acceso entrenamiento admin'
+                    : 'Activar modo entrenamiento administrador'
                 }
                 aria-label="Modo entrenamiento administrador"
-                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors disabled:opacity-60 ${
                   isTrainingActive
                     ? 'bg-[#c8a642] text-[#1b362d]'
                     : 'text-[#fffdf9]/60 hover:bg-[#fffdf9]/15 hover:text-[#e7d598]'
                 }`}
               >
-                {isTrainingActive ? (
+                {adminVerifying ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : isTrainingActive ? (
                   <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -787,27 +903,43 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
           </div>
 
           {/* Inline Admin Key Bar (no pop-up modal) */}
-          {adminPanelOpen && !adminKey && (
+          {adminPanelOpen && !isTrainingActive && (
             <form
               onSubmit={saveAdminKey}
-              className="flex items-center gap-2 border-b border-[#e2dac8] bg-[#f8efd4] px-3 py-2"
+              className="space-y-1.5 border-b border-[#e2dac8] bg-[#f8efd4] px-3 py-2"
             >
-              <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#8c5a3c]" aria-hidden="true" />
-              <input
-                type="password"
-                value={adminKeyDraft}
-                onChange={(e) => setAdminKeyDraft(e.target.value)}
-                placeholder="Clave ANIDA_ADMIN_KEY"
-                aria-label="Clave de administrador para entrenar el asistente"
-                className="min-w-0 flex-1 rounded-lg border border-[#c8a642]/60 bg-[#fffdf9] px-2.5 py-1 text-[11px] text-[#1b362d] focus:border-[#1b362d] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!adminKeyDraft.trim()}
-                className="rounded-lg bg-[#1b362d] px-2.5 py-1 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-50"
-              >
-                Activar
-              </button>
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#8c5a3c]" aria-hidden="true" />
+                <input
+                  type="password"
+                  value={adminKeyDraft}
+                  onChange={(e) => {
+                    setAdminKeyDraft(e.target.value);
+                    if (adminAuthError) setAdminAuthError(null);
+                  }}
+                  placeholder="Clave ANIDA_ADMIN_KEY"
+                  aria-label="Clave de administrador para entrenar el asistente"
+                  className="min-w-0 flex-1 rounded-lg border border-[#c8a642]/60 bg-[#fffdf9] px-2.5 py-1 text-[11px] text-[#1b362d] focus:border-[#1b362d] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!adminKeyDraft.trim() || adminVerifying}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1b362d] px-2.5 py-1 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-50"
+                >
+                  {adminVerifying ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  <span>Activar</span>
+                </button>
+              </div>
+              {adminAuthError && (
+                <p
+                  role="alert"
+                  className="pl-5 text-[10px] font-semibold text-[#8c5a3c]"
+                >
+                  {adminAuthError}
+                </p>
+              )}
             </form>
           )}
 

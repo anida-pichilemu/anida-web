@@ -666,6 +666,17 @@ interface TallerRecord {
   creado_en: string;
 }
 
+interface InscripcionRecord {
+  id: number;
+  taller_id: number;
+  nombre: string;
+  contacto: string;
+  comuna: string | null;
+  asistio: number;
+  fecha_asistencia: string | null;
+  creado_en: string;
+}
+
 const SPECIES_OVERRIDES = new Map<string, SpeciesOverride>();
 const CUSTOM_SPECIES_MAP = new Map<string, SpeciesCardData>();
 const DELETED_SPECIES_IDS = new Set<string>();
@@ -678,6 +689,8 @@ let ASSISTANT_MEMORY_NEXT_ID = 1;
 let HUINCHA_CONFIG: HuinchaRecord | null = null;
 let TALLERES_LIST: TallerRecord[] = [];
 let TALLERES_NEXT_ID = 1;
+let INSCRIPCIONES_LIST: InscripcionRecord[] = [];
+let INSCRIPCIONES_NEXT_ID = 1;
 
 function saveUploadedMedia(cleanName: string, buffer: Buffer, mimeType: string): void {
   UPLOADED_MEDIA.set(cleanName, { buffer, mimeType });
@@ -827,6 +840,7 @@ function persistStore(): void {
       assistantMemory: ASSISTANT_MEMORY,
       huinchaConfig: HUINCHA_CONFIG,
       talleresList: TALLERES_LIST,
+      inscripcionesList: INSCRIPCIONES_LIST,
       lastSyncTimestamp: LAST_SYNC_TIMESTAMP,
     };
     const tmpPath = `${STORE_FILE_PATH}.tmp`;
@@ -878,6 +892,7 @@ function loadPersistedStore(): void {
       assistantMemory: AsistenteMemoriaRow[];
       huinchaConfig: HuinchaRecord | null;
       talleresList: TallerRecord[];
+      inscripcionesList: InscripcionRecord[];
       lastSyncTimestamp: string;
     }>;
 
@@ -948,6 +963,18 @@ function loadPersistedStore(): void {
       );
       const maxTallerId = TALLERES_LIST.reduce((acc, t) => (t.id > acc ? t.id : acc), 0);
       TALLERES_NEXT_ID = maxTallerId + 1;
+    }
+    if (Array.isArray(data.inscripcionesList)) {
+      INSCRIPCIONES_LIST = data.inscripcionesList.filter(
+        (i) =>
+          i &&
+          typeof i.id === 'number' &&
+          typeof i.taller_id === 'number' &&
+          typeof i.nombre === 'string' &&
+          typeof i.contacto === 'string'
+      );
+      const maxInscId = INSCRIPCIONES_LIST.reduce((acc, i) => (i.id > acc ? i.id : acc), 0);
+      INSCRIPCIONES_NEXT_ID = maxInscId + 1;
     }
     if (typeof data.lastSyncTimestamp === 'string' && data.lastSyncTimestamp) {
       LAST_SYNC_TIMESTAMP = data.lastSyncTimestamp;
@@ -3567,6 +3594,265 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
     return res.status(400).json({
       ok: false,
       message: 'Acción no reconocida para /api/talleres.',
+    });
+  });
+
+  const normalizeContactoForDedup = (raw: string): string => {
+    const trimmed = raw.trim().toLowerCase();
+    if (trimmed.includes('@')) return trimmed;
+    const digitsOnly = trimmed.replace(/\D/g, '');
+    return digitsOnly.length >= 6 ? digitsOnly : trimmed.replace(/\s+/g, '');
+  };
+
+  app.post('/api/talleres/inscribir', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const tallerId = Number(body.taller_id);
+    const nombre = typeof body.nombre === 'string' ? body.nombre.trim().slice(0, 120) : '';
+    const contacto = typeof body.contacto === 'string' ? body.contacto.trim().slice(0, 120) : '';
+    const comunaRaw = typeof body.comuna === 'string' ? body.comuna.trim().slice(0, 80) : '';
+    const comuna = comunaRaw.length > 0 ? comunaRaw : null;
+
+    if (!Number.isInteger(tallerId) || tallerId <= 0) {
+      return res.status(400).json({ ok: false, message: 'Taller inválido.' });
+    }
+    if (nombre.length < 2) {
+      return res.status(400).json({ ok: false, message: 'Ingresa tu nombre completo.' });
+    }
+    if (contacto.length < 5) {
+      return res.status(400).json({ ok: false, message: 'Ingresa un WhatsApp o correo válido.' });
+    }
+
+    const taller = TALLERES_LIST.find((t) => t.id === tallerId && t.activo === 1);
+    if (!taller) {
+      return res.status(404).json({
+        ok: false,
+        message: 'Este taller no está disponible o ya cerró inscripciones.',
+      });
+    }
+
+    const normalizedNew = normalizeContactoForDedup(contacto);
+    const isDuplicate = INSCRIPCIONES_LIST.some(
+      (row) =>
+        row.taller_id === tallerId && normalizeContactoForDedup(row.contacto) === normalizedNew
+    );
+    if (isDuplicate) {
+      return res.status(409).json({
+        ok: false,
+        duplicate: true,
+        message: 'Este contacto ya se encuentra inscrito en este taller.',
+      });
+    }
+
+    const created: InscripcionRecord = {
+      id: INSCRIPCIONES_NEXT_ID++,
+      taller_id: tallerId,
+      nombre,
+      contacto,
+      comuna,
+      asistio: 0,
+      fecha_asistencia: null,
+      creado_en: new Date().toISOString(),
+    };
+    INSCRIPCIONES_LIST.push(created);
+    persistStore();
+    return res.json({
+      ok: true,
+      id: created.id,
+      mensaje: '¡Inscripción confirmada! Te esperamos en el taller.',
+    });
+  });
+
+  app.get('/api/talleres/inscripciones', (req, res) => {
+    if (!isValidAdminRequest(req)) {
+      return res
+        .status(401)
+        .json({ ok: false, message: 'No autorizado. Verifica tu clave de administrador.' });
+    }
+    const rawTallerId = String(req.query?.taller_id ?? '');
+    const filterTallerId = /^\d+$/.test(rawTallerId) ? Number(rawTallerId) : null;
+    const tallerMap = new Map(TALLERES_LIST.map((t) => [t.id, t]));
+
+    const TOTAL_ALBUM_SPECIES = 34;
+    const normPlate = (raw: string) => {
+      const clean = String(raw ?? '').trim();
+      if (!clean) return '';
+      return /^\d+$/.test(clean) ? clean.padStart(2, '0') : clean.toUpperCase();
+    };
+    const normEmail = (raw: string | undefined) => {
+      const t = (raw ?? '').trim().toLowerCase();
+      return t.includes('@') ? t : '';
+    };
+    const normPhones = (raw: string | undefined): string[] => {
+      const digits = (raw ?? '').replace(/\D/g, '');
+      if (digits.length < 8) return [];
+      const keys = [digits];
+      if (digits.length === 11 && digits.startsWith('569')) keys.push(digits.slice(2));
+      else if (digits.length === 9 && digits.startsWith('9')) keys.push(`56${digits}`);
+      else if (digits.length > 9) keys.push(digits.slice(-9));
+      return Array.from(new Set(keys));
+    };
+    const normName = (raw: string | undefined) =>
+      (raw ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    type AlbumInfo = { name: string; unlockedCount: number; completed: boolean };
+    const pickBetter = (cur: AlbumInfo | undefined, cand: AlbumInfo): AlbumInfo => {
+      if (!cur) return cand;
+      if (cand.unlockedCount !== cur.unlockedCount) {
+        return cand.unlockedCount > cur.unlockedCount ? cand : cur;
+      }
+      if (cand.completed !== cur.completed) return cand.completed ? cand : cur;
+      return cur;
+    };
+
+    const platesByAlbum = new Map<string, Set<string>>();
+    const pieceByEmail = new Map<string, { name: string; plates: Set<string> }>();
+    const pieceByPhone = new Map<string, { name: string; plates: Set<string> }>();
+    for (const piece of FIELD_CODES.values()) {
+      if (piece.status !== 'Validado') continue;
+      const pls = (piece.plates ?? []).map(normPlate).filter(Boolean);
+      if (piece.albumCode) {
+        const key = piece.albumCode.trim().toUpperCase();
+        let set = platesByAlbum.get(key);
+        if (!set) {
+          set = new Set<string>();
+          platesByAlbum.set(key, set);
+        }
+        pls.forEach((p) => set!.add(p));
+      }
+      const pEmail = normEmail(piece.collectorEmail);
+      if (pEmail) {
+        const cur = pieceByEmail.get(pEmail) ?? {
+          name: (piece.collectorName ?? '').trim(),
+          plates: new Set<string>(),
+        };
+        if (!cur.name && piece.collectorName) cur.name = piece.collectorName.trim();
+        pls.forEach((p) => cur.plates.add(p));
+        pieceByEmail.set(pEmail, cur);
+      }
+      for (const pk of normPhones(piece.collectorWhatsapp)) {
+        const cur = pieceByPhone.get(pk) ?? {
+          name: (piece.collectorName ?? '').trim(),
+          plates: new Set<string>(),
+        };
+        if (!cur.name && piece.collectorName) cur.name = piece.collectorName.trim();
+        pls.forEach((p) => cur.plates.add(p));
+        pieceByPhone.set(pk, cur);
+      }
+    }
+
+    const byEmail = new Map<string, AlbumInfo>();
+    const byPhone = new Map<string, AlbumInfo>();
+    const byAlbumCode = new Map<string, AlbumInfo>();
+    for (const col of COLLECTOR_RECORDS.values()) {
+      const codeKey = col.albumCode.trim().toUpperCase();
+      const pls = new Set<string>();
+      for (const bp of col.bioPlates ?? []) {
+        const n = normPlate(bp);
+        if (n) pls.add(n);
+      }
+      const linked = platesByAlbum.get(codeKey);
+      if (linked) linked.forEach((p) => pls.add(p));
+      const speciesNamesCount = Array.isArray(col.speciesNames)
+        ? col.speciesNames.filter((s) => Boolean(String(s ?? '').trim())).length
+        : 0;
+      const unlockedCount = Math.min(TOTAL_ALBUM_SPECIES, Math.max(pls.size, speciesNamesCount));
+      const info: AlbumInfo = {
+        name: (col.name ?? '').trim(),
+        unlockedCount,
+        completed: unlockedCount >= TOTAL_ALBUM_SPECIES,
+      };
+      byAlbumCode.set(codeKey, pickBetter(byAlbumCode.get(codeKey), info));
+      const em = normEmail(col.email);
+      if (em) byEmail.set(em, pickBetter(byEmail.get(em), info));
+      for (const pk of normPhones(col.whatsapp)) {
+        byPhone.set(pk, pickBetter(byPhone.get(pk), info));
+      }
+    }
+    for (const [em, pd] of pieceByEmail.entries()) {
+      if (!byEmail.has(em)) {
+        const count = Math.min(TOTAL_ALBUM_SPECIES, pd.plates.size);
+        byEmail.set(em, { name: pd.name, unlockedCount: count, completed: count >= TOTAL_ALBUM_SPECIES });
+      }
+    }
+    for (const [pk, pd] of pieceByPhone.entries()) {
+      if (!byPhone.has(pk)) {
+        const count = Math.min(TOTAL_ALBUM_SPECIES, pd.plates.size);
+        byPhone.set(pk, { name: pd.name, unlockedCount: count, completed: count >= TOTAL_ALBUM_SPECIES });
+      }
+    }
+
+    const inscripciones = INSCRIPCIONES_LIST.filter((i) =>
+      filterTallerId && filterTallerId > 0 ? i.taller_id === filterTallerId : true
+    )
+      .sort((a, b) => {
+        const cmp = b.creado_en.localeCompare(a.creado_en);
+        return cmp !== 0 ? cmp : b.id - a.id;
+      })
+      .map((i) => {
+        const t = tallerMap.get(i.taller_id);
+        const em = normEmail(i.contacto);
+        let matched: AlbumInfo | undefined;
+        if (em) {
+          matched = byEmail.get(em);
+        } else {
+          for (const pk of normPhones(i.contacto)) {
+            const found = byPhone.get(pk);
+            if (found) matched = pickBetter(matched, found);
+          }
+          if (!matched) {
+            matched = byAlbumCode.get(i.contacto.trim().toUpperCase());
+          }
+        }
+        const differs =
+          matched &&
+          matched.name.length > 0 &&
+          normName(matched.name) !== normName(i.nombre);
+        return {
+          ...i,
+          taller_titulo: t?.titulo ?? null,
+          taller_fecha: t?.fecha ?? null,
+          taller_hora: t?.hora ?? null,
+          taller_lugar: t?.lugar ?? null,
+          taller_activo: t?.activo ?? null,
+          tiene_album: Boolean(matched),
+          laminas_desbloqueadas: matched ? matched.unlockedCount : 0,
+          album_completo: matched ? matched.completed : false,
+          nombre_album: matched && differs ? matched.name : null,
+        };
+      });
+
+    return res.json({ ok: true, inscripciones });
+  });
+
+  app.post('/api/talleres/asistencia', (req, res) => {
+    if (!isValidAdminRequest(req)) {
+      return res
+        .status(401)
+        .json({ ok: false, message: 'No autorizado. Verifica tu clave de administrador.' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const id = Number(body.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, message: 'ID de inscripción inválido.' });
+    }
+    const target = INSCRIPCIONES_LIST.find((i) => i.id === id);
+    if (!target) {
+      return res.status(404).json({ ok: false, message: 'Inscripción no encontrada.' });
+    }
+    const asistio = body.asistio === true || Number(body.asistio) === 1 ? 1 : 0;
+    target.asistio = asistio;
+    target.fecha_asistencia = asistio === 1 ? new Date().toISOString() : null;
+    persistStore();
+    return res.json({
+      ok: true,
+      id: target.id,
+      asistio: target.asistio,
+      fecha_asistencia: target.fecha_asistencia,
     });
   });
 

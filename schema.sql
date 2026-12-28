@@ -136,8 +136,20 @@ CREATE TABLE IF NOT EXISTS anida_talleres (
   creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS anida_inscripciones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  taller_id INTEGER NOT NULL,
+  nombre TEXT NOT NULL,
+  contacto TEXT NOT NULL,
+  comuna TEXT,
+  asistio INTEGER DEFAULT 0,
+  fecha_asistencia DATETIME,
+  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_field_codes_album ON field_codes(album_code);
 CREATE INDEX IF NOT EXISTS idx_sightings_observed ON sightings(observed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sound_sessions_recorded ON sound_sessions(recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_asistente_memoria_aprobada ON asistente_memoria(aprobada, valoracion, creado_en DESC);
 CREATE INDEX IF NOT EXISTS idx_anida_talleres_activo ON anida_talleres(activo, fecha ASC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_anida_inscripciones_taller ON anida_inscripciones(taller_id, creado_en DESC);

@@ -533,8 +533,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     setMetrics(null);
     try {
       sessionStorage.removeItem(SESSION_ADMIN_KEY);
+      localStorage.removeItem(SESSION_ADMIN_KEY);
     } catch {
       // Ignore storage errors
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('anida-admin-session-changed', { detail: { active: false } })
+      );
     }
   }, []);
 
@@ -762,6 +768,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         sessionStorage.setItem(SESSION_ADMIN_KEY, trimmed);
       } catch {
         // Ignore storage errors
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('anida-admin-session-changed', { detail: { active: true } })
+        );
       }
     } catch {
       setAuthError('Error de red al validar clave maestra.');
