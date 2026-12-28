@@ -1,5 +1,6 @@
 import { jsonResponse, type CloudflareEnv } from './_shared';
 import { onRequestGet as apiGet, onRequestPost as apiPost } from './api';
+import { onRequestPost as asistentePost } from './api/asistente';
 import { onRequestGet as birdInfoGet } from './api/bird-info';
 import { onRequestGet as birdnetAssetGet } from './api/birdnet-asset';
 import { onRequestPost as identifyPhotoPost } from './api/identify-photo';
@@ -28,6 +29,11 @@ export default {
 
     if (pathname === '/api/identify-photo') {
       if (method === 'POST') return identifyPhotoPost({ request, env, params: {} });
+      return jsonResponse({ ok: false, message: 'Método no permitido.' }, 405);
+    }
+
+    if (pathname === '/api/asistente') {
+      if (method === 'POST') return asistentePost({ request, env, params: {} });
       return jsonResponse({ ok: false, message: 'Método no permitido.' }, 405);
     }
 
