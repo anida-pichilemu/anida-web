@@ -105,6 +105,17 @@ CREATE TABLE IF NOT EXISTS sound_sessions (
   species_json TEXT NOT NULL DEFAULT '[]'
 );
 
+CREATE TABLE IF NOT EXISTS asistente_memoria (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pregunta TEXT NOT NULL,
+  respuesta_bot TEXT NOT NULL,
+  respuesta_curada TEXT,
+  valoracion INTEGER NOT NULL DEFAULT 0,
+  aprobada INTEGER NOT NULL DEFAULT 0,
+  creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_field_codes_album ON field_codes(album_code);
 CREATE INDEX IF NOT EXISTS idx_sightings_observed ON sightings(observed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sound_sessions_recorded ON sound_sessions(recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_asistente_memoria_aprobada ON asistente_memoria(aprobada, valoracion, creado_en DESC);

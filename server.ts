@@ -635,6 +635,16 @@ function isValidAdminRequest(req: express.Request): boolean {
   return headerKey.length > 0 && headerKey === ADMIN_MASTER_KEY;
 }
 
+interface AsistenteMemoriaRow {
+  id: number;
+  pregunta: string;
+  respuesta_bot: string;
+  respuesta_curada: string | null;
+  valoracion: number;
+  aprobada: number;
+  creado_en: string;
+}
+
 const SPECIES_OVERRIDES = new Map<string, SpeciesOverride>();
 const CUSTOM_SPECIES_MAP = new Map<string, SpeciesCardData>();
 const DELETED_SPECIES_IDS = new Set<string>();
@@ -642,6 +652,8 @@ const STORE_FILE_PATH = path.resolve(__dirname, '.anida-store.json');
 const SESSIONS_AUDIO_DIR = path.resolve(__dirname, '.anida-sessions');
 const MEDIA_DIR = path.resolve(__dirname, '.anida-media');
 const SOUND_SESSIONS = new Map<string, OnlineSoundSessionRecord>();
+let ASSISTANT_MEMORY: AsistenteMemoriaRow[] = [];
+let ASSISTANT_MEMORY_NEXT_ID = 1;
 
 function saveUploadedMedia(cleanName: string, buffer: Buffer, mimeType: string): void {
   UPLOADED_MEDIA.set(cleanName, { buffer, mimeType });
@@ -788,6 +800,7 @@ function persistStore(): void {
       deletedSpeciesIds: Array.from(DELETED_SPECIES_IDS),
       syncedSightings: Array.from(SYNCED_SIGHTINGS.entries()),
       soundSessions: Array.from(SOUND_SESSIONS.entries()),
+      assistantMemory: ASSISTANT_MEMORY,
       lastSyncTimestamp: LAST_SYNC_TIMESTAMP,
     };
     const tmpPath = `${STORE_FILE_PATH}.tmp`;
@@ -836,6 +849,7 @@ function loadPersistedStore(): void {
       deletedSpeciesIds: string[];
       syncedSightings: Array<[string, SyncedSightingRecord]>;
       soundSessions: Array<[string, OnlineSoundSessionRecord]>;
+      assistantMemory: AsistenteMemoriaRow[];
       lastSyncTimestamp: string;
     }>;
 
@@ -880,6 +894,17 @@ function loadPersistedStore(): void {
     if (Array.isArray(data.soundSessions)) {
       SOUND_SESSIONS.clear();
       data.soundSessions.forEach(([k, v]) => SOUND_SESSIONS.set(k, v));
+    }
+    if (Array.isArray(data.assistantMemory)) {
+      ASSISTANT_MEMORY = data.assistantMemory.filter(
+        (r) =>
+          r &&
+          typeof r.id === 'number' &&
+          typeof r.pregunta === 'string' &&
+          typeof r.respuesta_bot === 'string'
+      );
+      const maxId = ASSISTANT_MEMORY.reduce((acc, r) => (r.id > acc ? r.id : acc), 0);
+      ASSISTANT_MEMORY_NEXT_ID = maxId + 1;
     }
     if (typeof data.lastSyncTimestamp === 'string' && data.lastSyncTimestamp) {
       LAST_SYNC_TIMESTAMP = data.lastSyncTimestamp;
@@ -3032,21 +3057,242 @@ Asistente: "Aunque nuestro mapa nace en el corredor entre Pañul, Ciruelos y Pic
 Usuario: "¿Cómo consigo los códigos Token y PIN y necesito instalar una app?"
 Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA funciona directo en tu navegador (PWA). Los códigos Token y PIN vienen impresos en nuestras fichas artesanales entregadas en talleres y puntos aliados del corredor Pañul–Ciruelos–Pichilemu, y mientras tanto puedes desbloquear aves en vivo con el botón 'Escuchar aves'."`;
 
-  app.post('/api/asistente', async (req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      return res.status(503).json({
-        ok: false,
-        message: 'La consulta en línea no está disponible en este momento.',
-      });
-    }
+  const MATCH_STOPWORDS = new Set([
+    'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas',
+    'de', 'del', 'al', 'en', 'con', 'sin', 'por', 'para', 'sobre',
+    'que', 'como', 'cual', 'cuales', 'donde', 'cuando', 'quien', 'quienes',
+    'es', 'son', 'era', 'fue', 'esta', 'este', 'esto', 'estos', 'estas',
+    'hay', 'tiene', 'tienen', 'puedo', 'puede', 'pueden', 'hago', 'hacer',
+    'me', 'te', 'se', 'mi', 'tu', 'su', 'nos', 'les', 'si', 'no', 'y', 'o', 'a', 'e', 'u',
+    'mas', 'muy', 'ya', 'también', 'tambien', 'algo', 'solo', 'aqui', 'aca', 'alla',
+    'hola', 'buenas', 'gracias', 'anida',
+  ]);
 
+  const normalizeMemoryText = (text: string): string =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const tokenizeMemoryText = (text: string): string[] => {
+    const norm = normalizeMemoryText(text);
+    if (!norm) return [];
+    const all = norm.split(' ').filter((t) => t.length >= 3);
+    const filtered = all.filter((t) => !MATCH_STOPWORDS.has(t));
+    return filtered.length > 0 ? filtered : all;
+  };
+
+  const ANIDA_DOMAIN_KEYWORDS = [
+    'anida',
+    'ave',
+    'aves',
+    'canto',
+    'escuchar',
+    'album',
+    'lamina',
+    'token',
+    'pin',
+    'mapa',
+    'territorio',
+    'panul',
+    'ciruelos',
+    'pichilemu',
+    'cahuil',
+    'barrancas',
+    'punta de lobos',
+    'alto ramirez',
+    'offline',
+    'colegio',
+    'taller',
+    'chucao',
+    'especie',
+    'fauna',
+    'medalla',
+    'secano',
+    'biodiversidad',
+    'ciencia',
+  ];
+
+  const ERROR_RESPONSE_PHRASES = [
+    'error',
+    'no pude',
+    'no puedo responder',
+    'no fue posible',
+    'no esta disponible',
+    'no disponible',
+    'intenta nuevamente',
+    'intenta mas tarde',
+    'respuesta vacia',
+    'cuota',
+    'limite alcanzado',
+    'api key',
+    'sin conexion',
+    'servicio no disponible',
+  ];
+
+  const shouldAutoApproveMemory = (question: string, botAnswer: string): boolean => {
+    const qTrim = question.trim();
+    const aTrim = botAnswer.trim();
+    if (qTrim.length <= 10) return false;
+    if (aTrim.length < 60 || aTrim.length > 950) return false;
+
+    const normQuestion = normalizeMemoryText(qTrim);
+    const paddedQuestion = ` ${normQuestion} `;
+    const hasDomainKeyword = ANIDA_DOMAIN_KEYWORDS.some((kw) =>
+      paddedQuestion.includes(` ${kw} `)
+    );
+    if (!hasDomainKeyword) return false;
+
+    const normAnswer = normalizeMemoryText(aTrim);
+    const hasErrorPhrase = ERROR_RESPONSE_PHRASES.some((phrase) =>
+      normAnswer.includes(phrase)
+    );
+    if (hasErrorPhrase) return false;
+
+    return true;
+  };
+
+  const findBestKeywordFallbackMemory = (
+    incomingQuestion: string,
+    approvedRows: AsistenteMemoriaRow[]
+  ): AsistenteMemoriaRow | null => {
+    const tokensIn = new Set(tokenizeMemoryText(incomingQuestion));
+    if (tokensIn.size === 0) return null;
+
+    let best: { row: AsistenteMemoriaRow; shared: number; jaccard: number } | null = null;
+    for (const row of approvedRows) {
+      const curated = (row.respuesta_curada ?? '').trim();
+      if (!curated) continue;
+      const tokensRow = new Set(tokenizeMemoryText(row.pregunta));
+      if (tokensRow.size === 0) continue;
+
+      let shared = 0;
+      for (const tok of tokensIn) {
+        if (tokensRow.has(tok)) shared += 1;
+      }
+      if (shared === 0) continue;
+
+      const union = tokensIn.size + tokensRow.size - shared;
+      const jaccard = union > 0 ? shared / union : 0;
+
+      if (
+        !best ||
+        shared > best.shared ||
+        (shared === best.shared && jaccard > best.jaccard)
+      ) {
+        best = { row, shared, jaccard };
+      }
+    }
+    return best ? best.row : null;
+  };
+
+  const findSimilarApprovedMemory = (
+    incomingQuestion: string,
+    approvedRows: AsistenteMemoriaRow[]
+  ): AsistenteMemoriaRow | null => {
+    const normIn = normalizeMemoryText(incomingQuestion);
+    if (!normIn) return null;
+    const tokensIn = new Set(tokenizeMemoryText(incomingQuestion));
+
+    let best: { row: AsistenteMemoriaRow; score: number } | null = null;
+    for (const row of approvedRows) {
+      const curated = (row.respuesta_curada ?? '').trim();
+      if (!curated) continue;
+      const normRow = normalizeMemoryText(row.pregunta);
+      if (!normRow) continue;
+      if (normIn === normRow) return row;
+
+      const tokensRow = new Set(tokenizeMemoryText(row.pregunta));
+      if (tokensIn.size === 0 || tokensRow.size === 0) continue;
+
+      let shared = 0;
+      for (const tok of tokensIn) {
+        if (tokensRow.has(tok)) shared += 1;
+      }
+      const union = tokensIn.size + tokensRow.size - shared;
+      const jaccard = union > 0 ? shared / union : 0;
+      const minSize = Math.min(tokensIn.size, tokensRow.size);
+      const containment = minSize > 0 ? shared / minSize : 0;
+
+      const qualifies =
+        (shared >= 2 && jaccard >= 0.72) ||
+        (shared >= 3 && containment >= 0.85 && jaccard >= 0.6);
+
+      if (qualifies && (!best || jaccard > best.score)) {
+        best = { row, score: jaccard };
+      }
+    }
+    return best ? best.row : null;
+  };
+
+  const buildDynamicAssistantInstruction = (approvedRows: AsistenteMemoriaRow[]): string => {
+    const valid = approvedRows
+      .filter((r) => typeof r.respuesta_curada === 'string' && r.respuesta_curada.trim().length > 0)
+      .slice(0, 15);
+    if (valid.length === 0) return ASSISTANT_SYSTEM_INSTRUCTION;
+
+    const formatted = valid
+      .map(
+        (r) =>
+          `Usuario: "${r.pregunta.replace(/\s+/g, ' ').trim().slice(0, 300)}"\nAsistente: "${(r.respuesta_curada ?? '').replace(/\s+/g, ' ').trim().slice(0, 1200)}"`
+      )
+      .join('\n\n');
+
+    return `${ASSISTANT_SYSTEM_INSTRUCTION}\n\nV. EJEMPLOS CURADOS RECIENTEMENTE POR EL EQUIPO ANIDA\n(Usa estas respuestas aprobadas como referencia prioritaria de tono y contenido cuando aplique)\n\n${formatted}`;
+  };
+
+  app.post('/api/asistente', async (req, res) => {
     const question =
-      typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+      typeof req.body?.question === 'string'
+        ? req.body.question.trim()
+        : typeof req.body?.pregunta === 'string'
+          ? req.body.pregunta.trim()
+          : '';
     if (!question || question.length > 400) {
       return res.status(400).json({
         ok: false,
         message: 'Escribe una pregunta válida (máximo 400 caracteres).',
+      });
+    }
+
+    const approvedRows = ASSISTANT_MEMORY.filter(
+      (r) => r.aprobada === 1 && typeof r.respuesta_curada === 'string' && r.respuesta_curada.trim().length > 0
+    ).sort((a, b) => b.id - a.id);
+
+    const directMatch = findSimilarApprovedMemory(question, approvedRows);
+    if (directMatch && directMatch.respuesta_curada) {
+      return res.json({
+        ok: true,
+        id: directMatch.id,
+        respuesta: directMatch.respuesta_curada,
+        answer: directMatch.respuesta_curada,
+        source: 'curated',
+      });
+    }
+
+    const sendKeywordFallback = () => {
+      const fallbackMatch = findBestKeywordFallbackMemory(question, approvedRows);
+      if (!fallbackMatch || !fallbackMatch.respuesta_curada) return false;
+      res.json({
+        ok: true,
+        id: fallbackMatch.id,
+        respuesta: fallbackMatch.respuesta_curada,
+        answer: fallbackMatch.respuesta_curada,
+        source: 'curated',
+        fallback: true,
+      });
+      return true;
+    };
+
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      if (sendKeywordFallback()) return;
+      return res.status(503).json({
+        ok: false,
+        message: 'La consulta en línea no está disponible en este momento.',
       });
     }
 
@@ -3079,12 +3325,13 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
       const interaction = await ai.interactions.create({
         model: 'gemini-3.5-flash-lite',
         input: question,
-        system_instruction: ASSISTANT_SYSTEM_INSTRUCTION,
+        system_instruction: buildDynamicAssistantInstruction(approvedRows),
         store: false,
       });
 
       const respuesta = (interaction.output_text ?? '').trim();
       if (!respuesta) {
+        if (sendKeywordFallback()) return;
         return res.status(502).json({
           ok: false,
           error: 'No se recibió una respuesta válida del asistente.',
@@ -3092,8 +3339,29 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
         });
       }
 
-      return res.json({ ok: true, respuesta, answer: respuesta });
+      const autoApproved = shouldAutoApproveMemory(question, respuesta);
+      const newRow: AsistenteMemoriaRow = {
+        id: ASSISTANT_MEMORY_NEXT_ID++,
+        pregunta: question,
+        respuesta_bot: respuesta,
+        respuesta_curada: autoApproved ? respuesta : null,
+        valoracion: 0,
+        aprobada: autoApproved ? 1 : 0,
+        creado_en: new Date().toISOString(),
+      };
+      ASSISTANT_MEMORY.push(newRow);
+      persistStore();
+
+      return res.json({
+        ok: true,
+        id: newRow.id,
+        respuesta,
+        answer: respuesta,
+        source: 'gemini',
+        aprobada: newRow.aprobada,
+      });
     } catch (err) {
+      if (sendKeywordFallback()) return;
       const msg = err instanceof Error ? err.message : 'Error consultando el asistente.';
       return res.status(502).json({
         ok: false,
@@ -3101,6 +3369,89 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
         message: `No fue posible responder en línea: ${msg}`,
       });
     }
+  });
+
+  app.post('/api/asistente/votar', (req, res) => {
+    const id = Number(req.body?.id);
+    const valoracion = Number(req.body?.valoracion);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, message: 'ID de consulta inválido.' });
+    }
+    if (valoracion !== 1 && valoracion !== -1) {
+      return res.status(400).json({ ok: false, message: 'Valoración inválida (usa 1 o -1).' });
+    }
+    const row = ASSISTANT_MEMORY.find((r) => r.id === id);
+    if (row) {
+      if (valoracion === 1) {
+        row.valoracion = 1;
+        row.aprobada = 1;
+        row.respuesta_curada = row.respuesta_curada ?? row.respuesta_bot;
+      } else {
+        row.valoracion = -1;
+        row.aprobada = 0;
+      }
+      persistStore();
+    }
+    return res.json({
+      ok: true,
+      id,
+      valoracion,
+      aprobada: valoracion === 1 ? 1 : 0,
+    });
+  });
+
+  app.get('/api/asistente/admin', (req, res) => {
+    if (!isValidAdminRequest(req)) {
+      return res
+        .status(401)
+        .json({ ok: false, message: 'No autorizado. Verifica tu clave de administrador.' });
+    }
+    const priority = (v: number) => (v === -1 ? 0 : v === 0 ? 1 : 2);
+    const registros = [...ASSISTANT_MEMORY].sort((a, b) => {
+      if (a.aprobada !== b.aprobada) return a.aprobada - b.aprobada;
+      const pa = priority(a.valoracion);
+      const pb = priority(b.valoracion);
+      if (pa !== pb) return pa - pb;
+      return b.id - a.id;
+    });
+    return res.json({ ok: true, registros });
+  });
+
+  app.post('/api/asistente/admin/aprobar', (req, res) => {
+    if (!isValidAdminRequest(req)) {
+      return res
+        .status(401)
+        .json({ ok: false, message: 'No autorizado. Verifica tu clave de administrador.' });
+    }
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, message: 'ID de registro inválido.' });
+    }
+
+    if (req.body?.action === 'delete' || req.body?.eliminar === true) {
+      ASSISTANT_MEMORY = ASSISTANT_MEMORY.filter((r) => r.id !== id);
+      persistStore();
+      return res.json({ ok: true, deleted: true, id });
+    }
+
+    const respuestaCurada =
+      typeof req.body?.respuesta_curada === 'string' ? req.body.respuesta_curada.trim() : '';
+    if (!respuestaCurada || respuestaCurada.length > 2000) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Escribe una respuesta curada válida (1 a 2000 caracteres).',
+      });
+    }
+
+    const row = ASSISTANT_MEMORY.find((r) => r.id === id);
+    if (!row) {
+      return res.status(404).json({ ok: false, message: 'Registro no encontrado.' });
+    }
+    row.respuesta_curada = respuestaCurada;
+    row.aprobada = 1;
+    persistStore();
+
+    return res.json({ ok: true, id, respuesta_curada: respuestaCurada, aprobada: 1 });
   });
 
   // ---------------------------------------------------------------------------

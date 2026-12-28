@@ -60,6 +60,7 @@ import { downloadTextFile, type UserSighting } from '../utils/fieldExports';
 import { analyzeSvgInBrowser } from '../utils/svgLayoutAnalyzer';
 import { AnidaIsotipo } from './AnidaBrand';
 import { AdminContactMapTab } from './AdminContactMapTab';
+import { AdminAsistenteTab } from './AdminAsistenteTab';
 import { AdminNfcStudio } from './AdminNfcStudio';
 import { AdminOfficialSoundSessionsTab } from './AdminOfficialSoundSessionsTab';
 import {
@@ -212,6 +213,7 @@ const DEFAULT_ADMIN_EXPEDITION_RULES: ExpeditionRulesConfig = {
 interface AdminModalProps {
   open: boolean;
   onClose: () => void;
+  initialTab?: AdminTab;
   onApplySpeciesLayout: (patch: SpeciesLayoutPatch) => void;
   onCatalogUpdated?: (species: SpeciesCardData[]) => void;
   onContactUpdated?: (contact: WorkshopContactConfig) => void;
@@ -219,7 +221,15 @@ interface AdminModalProps {
   onMarkSightingsSynced?: () => void;
 }
 
-type AdminTab = 'validar' | 'especie' | 'qr' | 'nfc' | 'sesiones' | 'metricas' | 'contacto';
+export type AdminTab =
+  | 'validar'
+  | 'especie'
+  | 'qr'
+  | 'nfc'
+  | 'sesiones'
+  | 'metricas'
+  | 'asistente'
+  | 'contacto';
 type PieceStatusFilter = 'all' | 'Disponible' | 'Pendiente' | 'Validado';
 
 const SESSION_ADMIN_KEY = 'anida2_admin_key_v1';
@@ -354,6 +364,7 @@ async function downloadCompositeQrPng(
 export const AdminModal: React.FC<AdminModalProps> = ({
   open,
   onClose,
+  initialTab,
   onApplySpeciesLayout,
   onCatalogUpdated,
   onContactUpdated,
@@ -371,7 +382,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [authLoading, setAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('validar');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab ?? 'validar');
+
+  useEffect(() => {
+    if (open && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
   const [activeManualDoc, setActiveManualDoc] = useState<'frontend' | 'backend' | null>(null);
   const [manualRefreshNonce, setManualRefreshNonce] = useState<number>(() => Date.now());
   const [copiedManual, setCopiedManual] = useState(false);
@@ -1844,6 +1861,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 count: soundSessions.length,
               },
               { id: 'metricas' as AdminTab, label: 'Métricas', icon: BarChart3 },
+              { id: 'asistente' as AdminTab, label: 'Entrenar Asistente', icon: Sparkles },
               { id: 'contacto' as AdminTab, label: 'Contacto y Mapa', icon: Settings },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -4953,6 +4971,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   catalog={catalog}
                   sessions={soundSessions}
                   onSessionsChanged={(next) => setSoundSessions(next)}
+                  onAuthExpired={clearAdminSession}
+                />
+              )}
+
+              {/* ================= TAB 8: ENTRENAR ASISTENTE IA ================= */}
+              {activeTab === 'asistente' && (
+                <AdminAsistenteTab
+                  adminKey={adminKey}
                   onAuthExpired={clearAdminSession}
                 />
               )}

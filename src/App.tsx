@@ -13,7 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { AdminModal, type SpeciesLayoutPatch } from './components/AdminModal';
+import { AdminModal, type AdminTab, type SpeciesLayoutPatch } from './components/AdminModal';
 import { AnidaIsotipo, AnidaLogoLockup } from './components/AnidaBrand';
 import { AsistenteAnida, type AnidaNavTarget } from './components/AsistenteAnida';
 import { EscucharView } from './components/EscucharView';
@@ -263,6 +263,7 @@ export default function App() {
 
   // Hidden Admin Modal (only via #admin, ?admin=1, Ctrl+Shift+A, or 3x tap on footer colophon)
   const [adminOpen, setAdminOpen] = useState<boolean>(false);
+  const [adminInitialTab, setAdminInitialTab] = useState<AdminTab | undefined>(undefined);
   const [userSightings, setUserSightings] = useState<UserSighting[]>(() => loadSavedSightings());
   const colophonTapCount = useRef<number>(0);
   const colophonTimer = useRef<number | null>(null);
@@ -562,7 +563,11 @@ export default function App() {
     const checkHiddenAndUnlockParams = async () => {
       const capturedSearch = bootSearchRef.current || window.location.search || '';
       const params = new URLSearchParams(capturedSearch);
-      if (params.get('admin') === '1' || window.location.hash === '#admin') {
+      const normalizedPath = (window.location.pathname || '').replace(/\/+$/, '');
+      if (normalizedPath === '/admin-asistente') {
+        setAdminInitialTab('asistente');
+        setAdminOpen(true);
+      } else if (params.get('admin') === '1' || window.location.hash === '#admin') {
         setAdminOpen(true);
       }
 
@@ -1806,7 +1811,11 @@ export default function App() {
       )}
       <AdminModal
         open={adminOpen}
-        onClose={() => setAdminOpen(false)}
+        initialTab={adminInitialTab}
+        onClose={() => {
+          setAdminOpen(false);
+          setAdminInitialTab(undefined);
+        }}
         onApplySpeciesLayout={handleApplySpeciesLayout}
         onCatalogUpdated={(nextSpecies) =>
           setSpeciesList(

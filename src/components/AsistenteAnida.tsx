@@ -11,6 +11,8 @@ import {
   Mic,
   Search,
   Send,
+  ThumbsDown,
+  ThumbsUp,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -44,7 +46,10 @@ interface ConversationMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  source?: 'local' | 'gemini' | 'fallback';
+  source?: 'local' | 'gemini' | 'curated' | 'fallback';
+  memoryId?: number;
+  vote?: 1 | -1;
+  voteBusy?: boolean;
   actions?: QuickActionLink[];
   showQuickChips?: boolean;
   showWhatsapp?: boolean;
@@ -247,6 +252,77 @@ function renderActionIcon(icon: QuickActionLink['icon']) {
     case 'registro':
       return <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
   }
+}
+
+/**
+ * Renderiza **negritas** y listas con `- ` usando únicamente nodos JSX seguros
+ * (sin dangerouslySetInnerHTML), evitando cualquier inyección HTML.
+ */
+function renderInlineBold(text: string, keyPrefix: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*\n]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong
+          key={`${keyPrefix}-b-${idx}`}
+          className="font-semibold text-[#1b362d]"
+        >
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
+function renderAssistantMessageText(rawText: string, messageId: string): React.ReactNode {
+  const lines = rawText.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let pendingBullets: string[] = [];
+
+  const flushBullets = () => {
+    if (pendingBullets.length === 0) return;
+    const listIndex = blocks.length;
+    blocks.push(
+      <ul
+        key={`${messageId}-ul-${listIndex}`}
+        className="list-disc space-y-1 pl-4 marker:text-[#8c5a3c]"
+      >
+        {pendingBullets.map((item, itemIdx) => (
+          <li key={`${messageId}-li-${listIndex}-${itemIdx}`} className="leading-relaxed">
+            {renderInlineBold(item, `${messageId}-li-${listIndex}-${itemIdx}`)}
+          </li>
+        ))}
+      </ul>
+    );
+    pendingBullets = [];
+  };
+
+  lines.forEach((line, lineIdx) => {
+    const bulletMatch = line.match(/^\s*-\s+(.*)$/);
+    if (bulletMatch) {
+      pendingBullets.push(bulletMatch[1]);
+      return;
+    }
+
+    flushBullets();
+    const trimmed = line.trim();
+    if (!trimmed) return;
+
+    blocks.push(
+      <p key={`${messageId}-p-${lineIdx}`} className="leading-relaxed">
+        {renderInlineBold(trimmed, `${messageId}-p-${lineIdx}`)}
+      </p>
+    );
+  });
+
+  flushBullets();
+
+  if (blocks.length === 0) {
+    return null;
+  }
+
+  return <div className="space-y-1.5">{blocks}</div>;
 }
 
 export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
@@ -455,8 +531,10 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
 
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
+        id?: number | null;
         respuesta?: string;
         answer?: string;
+        source?: 'gemini' | 'curated';
         error?: string;
         message?: string;
       } | null;
@@ -466,13 +544,19 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
         throw new Error(data?.error || data?.message || 'Respuesta no disponible');
       }
 
+      const memoryId =
+        typeof data.id === 'number' && Number.isInteger(data.id) && data.id > 0
+          ? data.id
+          : undefined;
+
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
           text: replyText,
-          source: 'gemini',
+          source: data.source === 'curated' ? 'curated' : 'gemini',
+          memoryId,
         },
       ]);
     } catch {
@@ -480,6 +564,29 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
     } finally {
       window.clearTimeout(timeoutId);
       setLoadingAi(false);
+    }
+  };
+
+  const handleVote = async (msgId: string, memoryId: number, valoracion: 1 | -1) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, voteBusy: true } : m))
+    );
+    try {
+      const resp = await fetch('/api/asistente/votar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: memoryId, valoracion }),
+      });
+      if (!resp.ok) throw new Error('No se pudo registrar el voto');
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId ? { ...m, vote: valoracion, voteBusy: false } : m
+        )
+      );
+    } catch {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, voteBusy: false } : m))
+      );
     }
   };
 
@@ -612,13 +719,51 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
                             Respuesta instantánea · disponible sin internet
                           </span>
                         )}
-                        {msg.source === 'gemini' && (
+                        {(msg.source === 'gemini' || msg.source === 'curated') && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1b362d]/65">
                             <Compass className="h-3 w-3 text-[#c8a642]" aria-hidden="true" />
-                            Guía ANIDA
+                            {msg.source === 'curated'
+                              ? 'Guía ANIDA · respuesta validada'
+                              : 'Guía ANIDA'}
                           </span>
                         )}
-                        <p className="whitespace-pre-line">{msg.text}</p>
+                        {renderAssistantMessageText(msg.text, msg.id)}
+
+                        {(msg.source === 'gemini' || msg.source === 'curated') &&
+                          typeof msg.memoryId === 'number' && (
+                            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#e2dac8]/70 pt-1.5">
+                              {msg.vote ? (
+                                <span className="text-[10px] font-medium text-[#1b362d]/65">
+                                  {msg.vote === 1
+                                    ? '¡Gracias por tu feedback!'
+                                    : '¡Gracias! Lo revisaremos para mejorar.'}
+                                </span>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={msg.voteBusy}
+                                    onClick={() => void handleVote(msg.id, msg.memoryId!, 1)}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#e2dac8] bg-[#f7f4eb]/80 px-2 py-0.5 text-[10px] font-medium text-[#1b362d]/75 transition-colors hover:border-[#1b362d]/40 hover:bg-[#e7efe9] hover:text-[#1b362d] disabled:opacity-50"
+                                    aria-label="Marcar respuesta como útil"
+                                  >
+                                    <ThumbsUp className="h-2.5 w-2.5" aria-hidden="true" />
+                                    <span>Útil</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={msg.voteBusy}
+                                    onClick={() => void handleVote(msg.id, msg.memoryId!, -1)}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#e2dac8] bg-[#f7f4eb]/80 px-2 py-0.5 text-[10px] font-medium text-[#8c5a3c]/85 transition-colors hover:border-[#8c5a3c]/50 hover:bg-[#f6e8df] hover:text-[#8c5a3c] disabled:opacity-50"
+                                    aria-label="Sugerir mejorar esta respuesta"
+                                  >
+                                    <ThumbsDown className="h-2.5 w-2.5" aria-hidden="true" />
+                                    <span>Mejorar</span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
 
                         {msg.actions && msg.actions.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-0.5">
