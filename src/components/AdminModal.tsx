@@ -6,6 +6,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  Calendar,
   Check,
   CheckSquare,
   Clock,
@@ -61,6 +62,7 @@ import { analyzeSvgInBrowser } from '../utils/svgLayoutAnalyzer';
 import { AnidaIsotipo } from './AnidaBrand';
 import { AdminContactMapTab } from './AdminContactMapTab';
 import { AdminAsistenteTab } from './AdminAsistenteTab';
+import { AdminTalleresTab } from './AdminTalleresTab';
 import { AdminNfcStudio } from './AdminNfcStudio';
 import { AdminOfficialSoundSessionsTab } from './AdminOfficialSoundSessionsTab';
 import {
@@ -217,6 +219,7 @@ interface AdminModalProps {
   onApplySpeciesLayout: (patch: SpeciesLayoutPatch) => void;
   onCatalogUpdated?: (species: SpeciesCardData[]) => void;
   onContactUpdated?: (contact: WorkshopContactConfig) => void;
+  onTalleresUpdated?: () => void;
   userSightings?: UserSighting[];
   onMarkSightingsSynced?: () => void;
 }
@@ -229,6 +232,7 @@ export type AdminTab =
   | 'sesiones'
   | 'metricas'
   | 'asistente'
+  | 'talleres'
   | 'contacto';
 type PieceStatusFilter = 'all' | 'Disponible' | 'Pendiente' | 'Validado';
 
@@ -368,6 +372,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   onApplySpeciesLayout,
   onCatalogUpdated,
   onContactUpdated,
+  onTalleresUpdated,
   userSightings = [],
   onMarkSightingsSynced,
 }) => {
@@ -1862,6 +1867,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               },
               { id: 'metricas' as AdminTab, label: 'Métricas', icon: BarChart3 },
               { id: 'asistente' as AdminTab, label: 'Entrenar Asistente', icon: Sparkles },
+              { id: 'talleres' as AdminTab, label: 'Talleres y Huincha', icon: Calendar },
               { id: 'contacto' as AdminTab, label: 'Contacto y Mapa', icon: Settings },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -4980,6 +4986,15 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <AdminAsistenteTab
                   adminKey={adminKey}
                   onAuthExpired={clearAdminSession}
+                />
+              )}
+
+              {/* ================= TAB 9: TALLERES Y HUINCHA SUPERIOR ================= */}
+              {activeTab === 'talleres' && (
+                <AdminTalleresTab
+                  adminKey={adminKey}
+                  onAuthExpired={clearAdminSession}
+                  onUpdated={onTalleresUpdated}
                 />
               )}
             </>

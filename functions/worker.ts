@@ -9,6 +9,7 @@ import {
 import { onRequestGet as birdInfoGet } from './api/bird-info';
 import { onRequestGet as birdnetAssetGet } from './api/birdnet-asset';
 import { onRequestPost as identifyPhotoPost } from './api/identify-photo';
+import { onRequestGet as talleresGet, onRequestPost as talleresPost } from './api/talleres';
 import { onRequestGet as sightingsGet, onRequestPost as sightingsPost } from './api/sightings';
 import {
   onRequestGet as soundSessionsGet,
@@ -54,6 +55,12 @@ export default {
 
     if (pathname === '/api/asistente/admin/aprobar') {
       if (method === 'POST') return asistenteAdminApprovePost({ request, env, params: {} });
+      return jsonResponse({ ok: false, message: 'Método no permitido.' }, 405);
+    }
+
+    if (pathname === '/api/talleres') {
+      if (method === 'GET') return talleresGet({ request, env, params: {} });
+      if (method === 'POST') return talleresPost({ request, env, params: {} });
       return jsonResponse({ ok: false, message: 'Método no permitido.' }, 405);
     }
 

@@ -17,6 +17,7 @@ import { AdminModal, type AdminTab, type SpeciesLayoutPatch } from './components
 import { AnidaIsotipo, AnidaLogoLockup } from './components/AnidaBrand';
 import { AsistenteAnida, type AnidaNavTarget } from './components/AsistenteAnida';
 import { EscucharView } from './components/EscucharView';
+import { HuinchaTalleres, type HuinchaItem } from './components/HuinchaTalleres';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PortadaAlbum } from './components/PortadaAlbum';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -24,6 +25,7 @@ import { SpeciesCard } from './components/SpeciesCard';
 import { TerritorioView } from './components/TerritorioView';
 import { TokenPieceSpotlight } from './components/TokenPieceSpotlight';
 import { UnlockModal } from './components/UnlockModal';
+import { WidgetTalleres, type TallerItem } from './components/WidgetTalleres';
 import { ZoomModal } from './components/ZoomModal';
 import { INITIAL_SPECIES } from './data/initialSpecies';
 import type {
@@ -264,6 +266,8 @@ export default function App() {
   // Hidden Admin Modal (only via #admin, ?admin=1, Ctrl+Shift+A, or 3x tap on footer colophon)
   const [adminOpen, setAdminOpen] = useState<boolean>(false);
   const [adminInitialTab, setAdminInitialTab] = useState<AdminTab | undefined>(undefined);
+  const [huincha, setHuincha] = useState<HuinchaItem | null>(null);
+  const [talleres, setTalleres] = useState<TallerItem[]>([]);
   const [userSightings, setUserSightings] = useState<UserSighting[]>(() => loadSavedSightings());
   const colophonTapCount = useRef<number>(0);
   const colophonTimer = useRef<number | null>(null);
@@ -285,6 +289,27 @@ export default function App() {
       setToastMessage((current) => (current === msg ? null : current));
     }, 4500);
   }, []);
+
+  const refreshTalleres = useCallback(async () => {
+    try {
+      const resp = await fetch('/api/talleres', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = (await resp.json().catch(() => null)) as {
+        ok?: boolean;
+        huincha?: HuinchaItem | null;
+        talleres?: TallerItem[];
+      } | null;
+      if (!data?.ok) return;
+      setHuincha(data.huincha ?? null);
+      setTalleres(Array.isArray(data.talleres) ? data.talleres : []);
+    } catch {
+      // Offline or unavailable: keep hidden silently
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshTalleres();
+  }, [refreshTalleres]);
 
   const persistExpeditionStatus = useCallback((next: ExpeditionLocalStatus | null) => {
     setExpeditionStatus(next);
@@ -1152,6 +1177,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f7f4eb] text-[#1b362d] pb-24">
+      <HuinchaTalleres huincha={huincha} />
       {/* Minimalist Editorial Masthead matching reference schema */}
       <header className="border-b border-[#e2dac8] bg-[#fffdf9]/90">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
@@ -1823,10 +1849,15 @@ export default function App() {
           )
         }
         onContactUpdated={(nextContact) => setWorkshopContact(nextContact)}
+        onTalleresUpdated={() => void refreshTalleres()}
         userSightings={userSightings}
         onMarkSightingsSynced={handleMarkSightingsSynced}
       />
       <OfflineIndicator />
+      <WidgetTalleres
+        talleres={talleres}
+        whatsappNumber={workshopContact.whatsapp}
+      />
       <AsistenteAnida
         whatsappNumber={workshopContact.whatsapp}
         totalSpeciesCount={speciesList.length || TOTAL_ARCHIVE_SPECIES_COUNT}

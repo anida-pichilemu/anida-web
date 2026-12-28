@@ -81,11 +81,34 @@
   animation: anidaSealStamp 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes anidaMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.anida-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: anidaMarquee 32s linear infinite;
+}
+
+.anida-marquee-shell:hover .anida-marquee-track,
+.anida-marquee-shell:focus-within .anida-marquee-track {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .plate-card-inner {
     transition-duration: 0.01ms;
   }
   .animate-anida-seal {
     animation-duration: 0.01ms;
+  }
+  .anida-marquee-track {
+    animation: none;
   }
 }

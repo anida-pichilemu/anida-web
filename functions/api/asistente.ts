@@ -111,76 +111,6 @@ function tokenizeMeaningful(text: string): string[] {
   return filtered.length > 0 ? filtered : all;
 }
 
-const ANIDA_DOMAIN_KEYWORDS = [
-  'anida',
-  'ave',
-  'aves',
-  'canto',
-  'escuchar',
-  'album',
-  'lamina',
-  'token',
-  'pin',
-  'mapa',
-  'territorio',
-  'panul',
-  'ciruelos',
-  'pichilemu',
-  'cahuil',
-  'barrancas',
-  'punta de lobos',
-  'alto ramirez',
-  'offline',
-  'colegio',
-  'taller',
-  'chucao',
-  'especie',
-  'fauna',
-  'medalla',
-  'secano',
-  'biodiversidad',
-  'ciencia',
-];
-
-const ERROR_RESPONSE_PHRASES = [
-  'error',
-  'no pude',
-  'no puedo responder',
-  'no fue posible',
-  'no esta disponible',
-  'no disponible',
-  'intenta nuevamente',
-  'intenta mas tarde',
-  'respuesta vacia',
-  'cuota',
-  'limite alcanzado',
-  'api key',
-  'sin conexion',
-  'servicio no disponible',
-];
-
-function shouldAutoApprove(question: string, botAnswer: string): boolean {
-  const qTrim = question.trim();
-  const aTrim = botAnswer.trim();
-  if (qTrim.length <= 10) return false;
-  if (aTrim.length < 60 || aTrim.length > 950) return false;
-
-  const normQuestion = normalizeForMatch(qTrim);
-  const paddedQuestion = ` ${normQuestion} `;
-  const hasDomainKeyword = ANIDA_DOMAIN_KEYWORDS.some((kw) =>
-    paddedQuestion.includes(` ${kw} `)
-  );
-  if (!hasDomainKeyword) return false;
-
-  const normAnswer = normalizeForMatch(aTrim);
-  const hasErrorPhrase = ERROR_RESPONSE_PHRASES.some((phrase) =>
-    normAnswer.includes(phrase)
-  );
-  if (hasErrorPhrase) return false;
-
-  return true;
-}
-
 function findBestKeywordFallback(
   incomingQuestion: string,
   approvedRows: Array<Pick<AsistenteMemoriaRow, 'id' | 'pregunta' | 'respuesta_curada'>>
@@ -316,9 +246,13 @@ async function ensureAsistenteMemoriaTable(db: D1Database): Promise<void> {
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { request, env } = context;
 
-  let body: { question?: unknown; pregunta?: unknown } = {};
+  let body: { question?: unknown; pregunta?: unknown; modoEntrenamiento?: unknown } = {};
   try {
-    body = (await request.json()) as { question?: unknown; pregunta?: unknown };
+    body = (await request.json()) as {
+      question?: unknown;
+      pregunta?: unknown;
+      modoEntrenamiento?: unknown;
+    };
   } catch {
     return jsonResponse({ ok: false, message: 'Cuerpo JSON inválido.' }, 400);
   }
@@ -330,6 +264,63 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         ? body.pregunta
         : '';
   const question = rawQuestion.trim();
+
+  // Direct Admin Training Mode (exclusive for ANIDA_ADMIN_KEY holders)
+  if (body.modoEntrenamiento === true) {
+    if (!isValidAdminRequest(request, env)) {
+      return jsonResponse(
+        { ok: false, message: 'Clave de administrador inválida para el modo entrenamiento.' },
+        401
+      );
+    }
+    if (!env.DB) {
+      return jsonResponse({ ok: false, message: 'Base de datos no disponible.' }, 503);
+    }
+    if (!question || question.length > 1500) {
+      return jsonResponse(
+        { ok: false, message: 'Escribe el conocimiento a enseñar (1 a 1500 caracteres).' },
+        400
+      );
+    }
+
+    const separatorIdx = question.indexOf('::');
+    const savedPregunta =
+      separatorIdx > 0 ? question.slice(0, separatorIdx).trim() : question;
+    const savedRespuesta =
+      separatorIdx > 0 && question.slice(separatorIdx + 2).trim().length > 0
+        ? question.slice(separatorIdx + 2).trim()
+        : question;
+
+    try {
+      await ensureAsistenteMemoriaTable(env.DB);
+      const insertRes = await env.DB
+        .prepare(
+          `INSERT INTO asistente_memoria (pregunta, respuesta_bot, respuesta_curada, valoracion, aprobada) VALUES (?, ?, ?, 1, 1)`
+        )
+        .bind(savedPregunta.slice(0, 400), savedRespuesta, savedRespuesta)
+        .run();
+
+      let insertedId: number | null = null;
+      const metaId = insertRes.meta?.last_row_id;
+      if (typeof metaId === 'number' && Number.isInteger(metaId) && metaId > 0) {
+        insertedId = metaId;
+      }
+
+      const confirmMsg = '✅ Conocimiento guardado y activado para todos los visitantes.';
+      return jsonResponse({
+        ok: true,
+        id: insertedId,
+        respuesta: confirmMsg,
+        answer: confirmMsg,
+        source: 'admin_training',
+        aprobada: 1,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo guardar el conocimiento.';
+      return jsonResponse({ ok: false, message: msg }, 500);
+    }
+  }
+
   if (!question || question.length > 400) {
     return jsonResponse(
       { ok: false, message: 'Escribe una pregunta válida (máximo 400 caracteres).' },
@@ -337,7 +328,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     );
   }
 
-  // 1) Load approved memory from Cloudflare D1 (if DB binding is present)
+  // 1) Load approved memory from Cloudflare D1 — admin rules (valoracion = 1) FIRST
   let approvedRows: Array<Pick<AsistenteMemoriaRow, 'id' | 'pregunta' | 'respuesta_curada'>> = [];
   let dbReady = false;
   if (env.DB) {
@@ -346,7 +337,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       dbReady = true;
       const res = await env.DB
         .prepare(
-          `SELECT id, pregunta, respuesta_curada FROM asistente_memoria WHERE aprobada = 1 AND respuesta_curada IS NOT NULL ORDER BY id DESC LIMIT 100`
+          `SELECT id, pregunta, respuesta_curada
+           FROM asistente_memoria
+           WHERE aprobada = 1 AND respuesta_curada IS NOT NULL
+           ORDER BY CASE WHEN valoracion = 1 THEN 0 ELSE 1 END ASC, id DESC
+           LIMIT 100`
         )
         .all<Pick<AsistenteMemoriaRow, 'id' | 'pregunta' | 'respuesta_curada'>>();
       approvedRows = res.results ?? [];
@@ -457,21 +452,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       );
     }
 
-    // 4) Persist new AI response with context-based auto-approval
-    const autoApproved = shouldAutoApprove(question, respuesta);
+    // 4) Persist every public visitor query as pending (aprobada = 0) for admin review
     let insertedId: number | null = null;
     if (dbReady && env.DB) {
       try {
         const insertRes = await env.DB
           .prepare(
-            `INSERT INTO asistente_memoria (pregunta, respuesta_bot, respuesta_curada, valoracion, aprobada) VALUES (?, ?, ?, 0, ?)`
+            `INSERT INTO asistente_memoria (pregunta, respuesta_bot, respuesta_curada, valoracion, aprobada) VALUES (?, ?, NULL, 0, 0)`
           )
-          .bind(
-            question,
-            respuesta,
-            autoApproved ? respuesta : null,
-            autoApproved ? 1 : 0
-          )
+          .bind(question, respuesta)
           .run();
         const metaId = insertRes.meta?.last_row_id;
         if (typeof metaId === 'number' && Number.isInteger(metaId) && metaId > 0) {
@@ -495,7 +484,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       respuesta,
       answer: respuesta,
       source: 'gemini',
-      aprobada: autoApproved ? 1 : 0,
+      aprobada: 0,
     });
   } catch (err) {
     const fallbackResp = tryFallbackResponse();
@@ -537,21 +526,12 @@ export async function onRequestVotePost(context: PagesContext): Promise<Response
 
   try {
     await ensureAsistenteMemoriaTable(env.DB);
-    if (valoracion === 1) {
-      await env.DB
-        .prepare(
-          `UPDATE asistente_memoria SET valoracion = 1, aprobada = 1, respuesta_curada = COALESCE(respuesta_curada, respuesta_bot) WHERE id = ?`
-        )
-        .bind(id)
-        .run();
-      return jsonResponse({ ok: true, id, valoracion: 1, aprobada: 1 });
-    }
-
+    // Statistics only: votes never approve or unapprove entries automatically
     await env.DB
-      .prepare(`UPDATE asistente_memoria SET valoracion = -1, aprobada = 0 WHERE id = ?`)
-      .bind(id)
+      .prepare(`UPDATE asistente_memoria SET valoracion = ? WHERE id = ?`)
+      .bind(valoracion, id)
       .run();
-    return jsonResponse({ ok: true, id, valoracion: -1, aprobada: 0 });
+    return jsonResponse({ ok: true, id, valoracion });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'No se pudo guardar la valoración.';
     return jsonResponse({ ok: false, message: msg }, 500);

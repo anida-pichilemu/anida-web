@@ -6,6 +6,7 @@ import {
   HelpCircle,
   KeyRound,
   Loader2,
+  Lock,
   Map as MapIcon,
   MessageCircle,
   Mic,
@@ -13,6 +14,7 @@ import {
   Send,
   ThumbsDown,
   ThumbsUp,
+  Unlock,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -46,7 +48,7 @@ interface ConversationMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  source?: 'local' | 'gemini' | 'curated' | 'fallback';
+  source?: 'local' | 'gemini' | 'curated' | 'admin_training' | 'fallback';
   memoryId?: number;
   vote?: 1 | -1;
   voteBusy?: boolean;
@@ -55,6 +57,8 @@ interface ConversationMessage {
   showWhatsapp?: boolean;
   whatsappQuery?: string;
 }
+
+const SESSION_ADMIN_KEY = 'anida2_admin_key_v1';
 
 export interface AsistenteAnidaProps {
   onNavigate: (target: AnidaNavTarget) => void;
@@ -338,9 +342,47 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [adminKey, setAdminKey] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem(SESSION_ADMIN_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [adminKeyDraft, setAdminKeyDraft] = useState('');
+  const [adminModeEnabled, setAdminModeEnabled] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const freeInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isTrainingActive = adminModeEnabled && adminKey.trim().length > 0;
+
+  const saveAdminKey = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const cleaned = adminKeyDraft.trim();
+    if (!cleaned) return;
+    try {
+      sessionStorage.setItem(SESSION_ADMIN_KEY, cleaned);
+    } catch {
+      // ignore storage errors
+    }
+    setAdminKey(cleaned);
+    setAdminKeyDraft('');
+    setAdminModeEnabled(true);
+    setAdminPanelOpen(false);
+  };
+
+  const clearAdminKey = () => {
+    try {
+      sessionStorage.removeItem(SESSION_ADMIN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setAdminKey('');
+    setAdminModeEnabled(false);
+    setAdminPanelOpen(false);
+  };
 
   const knowledgeBase = useMemo(
     () => createKnowledgeBase(totalSpeciesCount),
@@ -480,6 +522,77 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
     setFreeInput('');
     const ts = Date.now();
 
+    // Direct Admin Training Mode: bypass local dictionary & Gemini, persist as permanent rule
+    if (isTrainingActive) {
+      setMessages((prev) => [...prev, { id: `u-${ts}`, role: 'user', text: query }]);
+      setLoadingAi(true);
+      try {
+        const response = await fetch('/api/asistente', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-key': adminKey.trim(),
+          },
+          body: JSON.stringify({
+            question: query,
+            modoEntrenamiento: true,
+          }),
+        });
+
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          respuesta?: string;
+          answer?: string;
+          message?: string;
+        } | null;
+
+        if (response.status === 401) {
+          clearAdminKey();
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: 'assistant',
+              text: 'Clave de administrador inválida. Se desactivó el modo entrenamiento.',
+              source: 'fallback',
+            },
+          ]);
+          return;
+        }
+
+        const confirmText =
+          (data?.respuesta ?? data?.answer ?? '').trim() ||
+          '✅ Conocimiento guardado y activado para todos los visitantes.';
+        if (!response.ok || !data?.ok) {
+          throw new Error(data?.message || 'No se pudo guardar el conocimiento.');
+        }
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: confirmText,
+            source: 'admin_training',
+          },
+        ]);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error guardando entrenamiento.';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: msg,
+            source: 'fallback',
+          },
+        ]);
+      } finally {
+        setLoadingAi(false);
+      }
+      return;
+    }
+
     // Level 1 first: always check local dictionary (0 ms, works offline) before calling Gemini
     const localMatch = findLocalKnowledgeMatch(query, knowledgeBase);
     if (localMatch) {
@@ -516,7 +629,7 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
       return;
     }
 
-    // Level 2: Server-side Gemini API proxy (gemini-2.5-flash)
+    // Level 2: Server-side Gemini API proxy
     setLoadingAi(true);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 14000);
@@ -627,15 +740,89 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Cerrar ayuda rápida"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#fffdf9]/80 transition-colors hover:bg-[#fffdf9]/15 hover:text-[#fffdf9]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (adminKey) {
+                    if (adminModeEnabled) {
+                      setAdminModeEnabled(false);
+                    } else {
+                      setAdminModeEnabled(true);
+                      setAdminPanelOpen(false);
+                    }
+                  } else {
+                    setAdminPanelOpen((prev) => !prev);
+                  }
+                }}
+                title={
+                  isTrainingActive
+                    ? 'Modo entrenamiento activo (clic para desactivar)'
+                    : adminKey
+                      ? 'Activar modo entrenamiento admin'
+                      : 'Acceso entrenamiento admin'
+                }
+                aria-label="Modo entrenamiento administrador"
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                  isTrainingActive
+                    ? 'bg-[#c8a642] text-[#1b362d]'
+                    : 'text-[#fffdf9]/60 hover:bg-[#fffdf9]/15 hover:text-[#e7d598]'
+                }`}
+              >
+                {isTrainingActive ? (
+                  <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Cerrar ayuda rápida"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#fffdf9]/80 transition-colors hover:bg-[#fffdf9]/15 hover:text-[#fffdf9]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
+
+          {/* Inline Admin Key Bar (no pop-up modal) */}
+          {adminPanelOpen && !adminKey && (
+            <form
+              onSubmit={saveAdminKey}
+              className="flex items-center gap-2 border-b border-[#e2dac8] bg-[#f8efd4] px-3 py-2"
+            >
+              <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#8c5a3c]" aria-hidden="true" />
+              <input
+                type="password"
+                value={adminKeyDraft}
+                onChange={(e) => setAdminKeyDraft(e.target.value)}
+                placeholder="Clave ANIDA_ADMIN_KEY"
+                aria-label="Clave de administrador para entrenar el asistente"
+                className="min-w-0 flex-1 rounded-lg border border-[#c8a642]/60 bg-[#fffdf9] px-2.5 py-1 text-[11px] text-[#1b362d] focus:border-[#1b362d] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!adminKeyDraft.trim()}
+                className="rounded-lg bg-[#1b362d] px-2.5 py-1 text-[11px] font-semibold text-[#fffdf9] hover:bg-[#24473c] disabled:opacity-50"
+              >
+                Activar
+              </button>
+            </form>
+          )}
+
+          {isTrainingActive && (
+            <div className="flex items-center justify-between gap-2 border-b border-[#c8a642]/40 bg-[#f8efd4] px-3.5 py-1.5 text-[10px] font-semibold text-[#7a5812]">
+              <span>Modo entrenamiento admin activo · usa &quot;Pregunta :: Respuesta&quot; o escribe un dato</span>
+              <button
+                type="button"
+                onClick={clearAdminKey}
+                className="shrink-0 underline hover:text-[#1b362d]"
+              >
+                Salir
+              </button>
+            </div>
+          )}
 
           {/* Scrollable Body: Level 1 + Conversation */}
           <div className="flex-1 space-y-3 overflow-y-auto bg-[#f7f4eb]/65 px-4 py-3.5">
@@ -838,7 +1025,11 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
           {/* Level 2 Bottom Free-Question Input */}
           <form
             onSubmit={handleSubmitFreeQuestion}
-            className="border-t border-[#e2dac8] bg-[#fffdf9] px-3 py-2.5"
+            className={`border-t px-3 py-2.5 ${
+              isTrainingActive
+                ? 'border-[#c8a642] bg-[#f8efd4]/60'
+                : 'border-[#e2dac8] bg-[#fffdf9]'
+            }`}
           >
             <div className="flex items-center gap-2">
               <input
@@ -846,15 +1037,23 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
                 type="text"
                 value={freeInput}
                 onChange={(e) => setFreeInput(e.target.value)}
-                maxLength={400}
-                placeholder="Escribe otra duda sobre ANIDA..."
-                aria-label="Escribir una pregunta libre sobre ANIDA"
+                maxLength={isTrainingActive ? 1500 : 400}
+                placeholder={
+                  isTrainingActive
+                    ? 'Enseñar dato o Pregunta :: Respuesta...'
+                    : 'Escribe otra duda sobre ANIDA...'
+                }
+                aria-label={
+                  isTrainingActive
+                    ? 'Enseñar nuevo conocimiento al asistente'
+                    : 'Escribir una pregunta libre sobre ANIDA'
+                }
                 className="min-w-0 flex-1 rounded-xl border border-[#e2dac8] bg-[#f7f4eb]/75 px-3 py-2 text-xs text-[#1b362d] placeholder:text-[#1b362d]/45 focus:border-[#c8a642] focus:bg-[#fffdf9] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!freeInput.trim() || loadingAi}
-                aria-label="Enviar pregunta"
+                aria-label={isTrainingActive ? 'Guardar entrenamiento' : 'Enviar pregunta'}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1b362d] text-[#c8a642] transition-colors hover:bg-[#24473c] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {loadingAi ? (
@@ -866,9 +1065,11 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px] text-[#1b362d]/55">
               <span>
-                {messages.length > 0
-                  ? 'Las dudas con palabras clave locales responden al instante.'
-                  : 'Offline primero · respaldo en línea para preguntas específicas.'}
+                {isTrainingActive
+                  ? 'Se guardará como regla prioritaria permanente (aprobada = 1, valoración = 1).'
+                  : messages.length > 0
+                    ? 'Las dudas con palabras clave locales responden al instante.'
+                    : 'Offline primero · respaldo en línea para preguntas específicas.'}
               </span>
             </div>
           </form>

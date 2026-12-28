@@ -115,7 +115,29 @@ CREATE TABLE IF NOT EXISTS asistente_memoria (
   creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS anida_huincha (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mensaje TEXT NOT NULL,
+  url_accion TEXT,
+  activo INTEGER DEFAULT 0,
+  actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS anida_talleres (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  titulo TEXT NOT NULL,
+  fecha TEXT NOT NULL,
+  hora TEXT,
+  lugar TEXT NOT NULL,
+  descripcion TEXT,
+  cupos_texto TEXT,
+  url_inscripcion TEXT,
+  activo INTEGER DEFAULT 1,
+  creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_field_codes_album ON field_codes(album_code);
 CREATE INDEX IF NOT EXISTS idx_sightings_observed ON sightings(observed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sound_sessions_recorded ON sound_sessions(recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_asistente_memoria_aprobada ON asistente_memoria(aprobada, valoracion, creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_anida_talleres_activo ON anida_talleres(activo, fecha ASC, id DESC);

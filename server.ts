@@ -645,6 +645,27 @@ interface AsistenteMemoriaRow {
   creado_en: string;
 }
 
+interface HuinchaRecord {
+  id: number;
+  mensaje: string;
+  url_accion: string | null;
+  activo: number;
+  actualizado_en: string;
+}
+
+interface TallerRecord {
+  id: number;
+  titulo: string;
+  fecha: string;
+  hora: string | null;
+  lugar: string;
+  descripcion: string | null;
+  cupos_texto: string | null;
+  url_inscripcion: string | null;
+  activo: number;
+  creado_en: string;
+}
+
 const SPECIES_OVERRIDES = new Map<string, SpeciesOverride>();
 const CUSTOM_SPECIES_MAP = new Map<string, SpeciesCardData>();
 const DELETED_SPECIES_IDS = new Set<string>();
@@ -654,6 +675,9 @@ const MEDIA_DIR = path.resolve(__dirname, '.anida-media');
 const SOUND_SESSIONS = new Map<string, OnlineSoundSessionRecord>();
 let ASSISTANT_MEMORY: AsistenteMemoriaRow[] = [];
 let ASSISTANT_MEMORY_NEXT_ID = 1;
+let HUINCHA_CONFIG: HuinchaRecord | null = null;
+let TALLERES_LIST: TallerRecord[] = [];
+let TALLERES_NEXT_ID = 1;
 
 function saveUploadedMedia(cleanName: string, buffer: Buffer, mimeType: string): void {
   UPLOADED_MEDIA.set(cleanName, { buffer, mimeType });
@@ -801,6 +825,8 @@ function persistStore(): void {
       syncedSightings: Array.from(SYNCED_SIGHTINGS.entries()),
       soundSessions: Array.from(SOUND_SESSIONS.entries()),
       assistantMemory: ASSISTANT_MEMORY,
+      huinchaConfig: HUINCHA_CONFIG,
+      talleresList: TALLERES_LIST,
       lastSyncTimestamp: LAST_SYNC_TIMESTAMP,
     };
     const tmpPath = `${STORE_FILE_PATH}.tmp`;
@@ -850,6 +876,8 @@ function loadPersistedStore(): void {
       syncedSightings: Array<[string, SyncedSightingRecord]>;
       soundSessions: Array<[string, OnlineSoundSessionRecord]>;
       assistantMemory: AsistenteMemoriaRow[];
+      huinchaConfig: HuinchaRecord | null;
+      talleresList: TallerRecord[];
       lastSyncTimestamp: string;
     }>;
 
@@ -905,6 +933,21 @@ function loadPersistedStore(): void {
       );
       const maxId = ASSISTANT_MEMORY.reduce((acc, r) => (r.id > acc ? r.id : acc), 0);
       ASSISTANT_MEMORY_NEXT_ID = maxId + 1;
+    }
+    if (data.huinchaConfig && typeof data.huinchaConfig.mensaje === 'string') {
+      HUINCHA_CONFIG = data.huinchaConfig;
+    }
+    if (Array.isArray(data.talleresList)) {
+      TALLERES_LIST = data.talleresList.filter(
+        (t) =>
+          t &&
+          typeof t.id === 'number' &&
+          typeof t.titulo === 'string' &&
+          typeof t.fecha === 'string' &&
+          typeof t.lugar === 'string'
+      );
+      const maxTallerId = TALLERES_LIST.reduce((acc, t) => (t.id > acc ? t.id : acc), 0);
+      TALLERES_NEXT_ID = maxTallerId + 1;
     }
     if (typeof data.lastSyncTimestamp === 'string' && data.lastSyncTimestamp) {
       LAST_SYNC_TIMESTAMP = data.lastSyncTimestamp;
@@ -3085,76 +3128,6 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
     return filtered.length > 0 ? filtered : all;
   };
 
-  const ANIDA_DOMAIN_KEYWORDS = [
-    'anida',
-    'ave',
-    'aves',
-    'canto',
-    'escuchar',
-    'album',
-    'lamina',
-    'token',
-    'pin',
-    'mapa',
-    'territorio',
-    'panul',
-    'ciruelos',
-    'pichilemu',
-    'cahuil',
-    'barrancas',
-    'punta de lobos',
-    'alto ramirez',
-    'offline',
-    'colegio',
-    'taller',
-    'chucao',
-    'especie',
-    'fauna',
-    'medalla',
-    'secano',
-    'biodiversidad',
-    'ciencia',
-  ];
-
-  const ERROR_RESPONSE_PHRASES = [
-    'error',
-    'no pude',
-    'no puedo responder',
-    'no fue posible',
-    'no esta disponible',
-    'no disponible',
-    'intenta nuevamente',
-    'intenta mas tarde',
-    'respuesta vacia',
-    'cuota',
-    'limite alcanzado',
-    'api key',
-    'sin conexion',
-    'servicio no disponible',
-  ];
-
-  const shouldAutoApproveMemory = (question: string, botAnswer: string): boolean => {
-    const qTrim = question.trim();
-    const aTrim = botAnswer.trim();
-    if (qTrim.length <= 10) return false;
-    if (aTrim.length < 60 || aTrim.length > 950) return false;
-
-    const normQuestion = normalizeMemoryText(qTrim);
-    const paddedQuestion = ` ${normQuestion} `;
-    const hasDomainKeyword = ANIDA_DOMAIN_KEYWORDS.some((kw) =>
-      paddedQuestion.includes(` ${kw} `)
-    );
-    if (!hasDomainKeyword) return false;
-
-    const normAnswer = normalizeMemoryText(aTrim);
-    const hasErrorPhrase = ERROR_RESPONSE_PHRASES.some((phrase) =>
-      normAnswer.includes(phrase)
-    );
-    if (hasErrorPhrase) return false;
-
-    return true;
-  };
-
   const findBestKeywordFallbackMemory = (
     incomingQuestion: string,
     approvedRows: AsistenteMemoriaRow[]
@@ -3251,6 +3224,52 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
         : typeof req.body?.pregunta === 'string'
           ? req.body.pregunta.trim()
           : '';
+
+    if (req.body?.modoEntrenamiento === true) {
+      if (!isValidAdminRequest(req)) {
+        return res.status(401).json({
+          ok: false,
+          message: 'Clave de administrador inválida para el modo entrenamiento.',
+        });
+      }
+      if (!question || question.length > 1500) {
+        return res.status(400).json({
+          ok: false,
+          message: 'Escribe el conocimiento a enseñar (1 a 1500 caracteres).',
+        });
+      }
+
+      const separatorIdx = question.indexOf('::');
+      const savedPregunta =
+        separatorIdx > 0 ? question.slice(0, separatorIdx).trim() : question;
+      const savedRespuesta =
+        separatorIdx > 0 && question.slice(separatorIdx + 2).trim().length > 0
+          ? question.slice(separatorIdx + 2).trim()
+          : question;
+
+      const newRow: AsistenteMemoriaRow = {
+        id: ASSISTANT_MEMORY_NEXT_ID++,
+        pregunta: savedPregunta.slice(0, 400),
+        respuesta_bot: savedRespuesta,
+        respuesta_curada: savedRespuesta,
+        valoracion: 1,
+        aprobada: 1,
+        creado_en: new Date().toISOString(),
+      };
+      ASSISTANT_MEMORY.push(newRow);
+      persistStore();
+
+      const confirmMsg = '✅ Conocimiento guardado y activado para todos los visitantes.';
+      return res.json({
+        ok: true,
+        id: newRow.id,
+        respuesta: confirmMsg,
+        answer: confirmMsg,
+        source: 'admin_training',
+        aprobada: 1,
+      });
+    }
+
     if (!question || question.length > 400) {
       return res.status(400).json({
         ok: false,
@@ -3258,9 +3277,18 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
       });
     }
 
+    // Prioritize admin-taught rules (valoracion = 1) first, then newest approved entries
     const approvedRows = ASSISTANT_MEMORY.filter(
-      (r) => r.aprobada === 1 && typeof r.respuesta_curada === 'string' && r.respuesta_curada.trim().length > 0
-    ).sort((a, b) => b.id - a.id);
+      (r) =>
+        r.aprobada === 1 &&
+        typeof r.respuesta_curada === 'string' &&
+        r.respuesta_curada.trim().length > 0
+    ).sort((a, b) => {
+      const pa = a.valoracion === 1 ? 0 : 1;
+      const pb = b.valoracion === 1 ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return b.id - a.id;
+    });
 
     const directMatch = findSimilarApprovedMemory(question, approvedRows);
     if (directMatch && directMatch.respuesta_curada) {
@@ -3339,14 +3367,13 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
         });
       }
 
-      const autoApproved = shouldAutoApproveMemory(question, respuesta);
       const newRow: AsistenteMemoriaRow = {
         id: ASSISTANT_MEMORY_NEXT_ID++,
         pregunta: question,
         respuesta_bot: respuesta,
-        respuesta_curada: autoApproved ? respuesta : null,
+        respuesta_curada: null,
         valoracion: 0,
-        aprobada: autoApproved ? 1 : 0,
+        aprobada: 0,
         creado_en: new Date().toISOString(),
       };
       ASSISTANT_MEMORY.push(newRow);
@@ -3358,7 +3385,7 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
         respuesta,
         answer: respuesta,
         source: 'gemini',
-        aprobada: newRow.aprobada,
+        aprobada: 0,
       });
     } catch (err) {
       if (sendKeywordFallback()) return;
@@ -3382,21 +3409,164 @@ Asistente: "No necesitas descargar nada desde tiendas de aplicaciones; ANIDA fun
     }
     const row = ASSISTANT_MEMORY.find((r) => r.id === id);
     if (row) {
-      if (valoracion === 1) {
-        row.valoracion = 1;
-        row.aprobada = 1;
-        row.respuesta_curada = row.respuesta_curada ?? row.respuesta_bot;
-      } else {
-        row.valoracion = -1;
-        row.aprobada = 0;
-      }
+      // Statistics only: votes never approve or unapprove entries automatically
+      row.valoracion = valoracion;
       persistStore();
     }
-    return res.json({
-      ok: true,
-      id,
-      valoracion,
-      aprobada: valoracion === 1 ? 1 : 0,
+    return res.json({ ok: true, id, valoracion });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Top Banner Marquee (anida_huincha) & Upcoming Workshops (anida_talleres)
+  // ---------------------------------------------------------------------------
+  const sanitizeOptionalActionUrl = (raw: unknown): string | null => {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('/') || trimmed.startsWith('#')) {
+      return trimmed.slice(0, 500);
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString().slice(0, 500);
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
+
+  app.get('/api/talleres', (req, res) => {
+    const wantAll =
+      String(req.query?.includeInactive ?? '') === '1' && isValidAdminRequest(req);
+
+    const huincha = wantAll
+      ? HUINCHA_CONFIG
+      : HUINCHA_CONFIG && HUINCHA_CONFIG.activo === 1
+        ? HUINCHA_CONFIG
+        : null;
+
+    const talleres = [...TALLERES_LIST]
+      .filter((t) => (wantAll ? true : t.activo === 1))
+      .sort((a, b) => {
+        if (wantAll && a.activo !== b.activo) return b.activo - a.activo;
+        const cmp = a.fecha.localeCompare(b.fecha);
+        return cmp !== 0 ? cmp : b.id - a.id;
+      });
+
+    return res.json({ ok: true, huincha, talleres });
+  });
+
+  app.post('/api/talleres', (req, res) => {
+    if (!isValidAdminRequest(req)) {
+      return res
+        .status(401)
+        .json({ ok: false, message: 'No autorizado. Verifica tu clave de administrador.' });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const accion = typeof body.accion === 'string' ? body.accion.trim() : '';
+
+    if (accion === 'guardar_huincha') {
+      const mensaje = typeof body.mensaje === 'string' ? body.mensaje.trim().slice(0, 280) : '';
+      const activo = body.activo === true || Number(body.activo) === 1 ? 1 : 0;
+      const urlAccion = sanitizeOptionalActionUrl(body.url_accion);
+
+      if (activo === 1 && !mensaje) {
+        return res.status(400).json({
+          ok: false,
+          message: 'Escribe un mensaje para activar la huincha superior.',
+        });
+      }
+
+      HUINCHA_CONFIG = {
+        id: HUINCHA_CONFIG?.id ?? 1,
+        mensaje,
+        url_accion: urlAccion,
+        activo,
+        actualizado_en: new Date().toISOString(),
+      };
+      persistStore();
+      return res.json({ ok: true, huincha: HUINCHA_CONFIG });
+    }
+
+    if (accion === 'crear_taller') {
+      const titulo = typeof body.titulo === 'string' ? body.titulo.trim().slice(0, 140) : '';
+      const fecha = typeof body.fecha === 'string' ? body.fecha.trim().slice(0, 60) : '';
+      const hora =
+        typeof body.hora === 'string' && body.hora.trim() ? body.hora.trim().slice(0, 40) : null;
+      const lugar = typeof body.lugar === 'string' ? body.lugar.trim().slice(0, 120) : '';
+      const descripcion =
+        typeof body.descripcion === 'string' && body.descripcion.trim()
+          ? body.descripcion.trim().slice(0, 600)
+          : null;
+      const cuposTexto =
+        typeof body.cupos_texto === 'string' && body.cupos_texto.trim()
+          ? body.cupos_texto.trim().slice(0, 80)
+          : null;
+      const urlInscripcion = sanitizeOptionalActionUrl(body.url_inscripcion);
+      const activo = body.activo === false || Number(body.activo) === 0 ? 0 : 1;
+
+      if (!titulo || !fecha || !lugar) {
+        return res.status(400).json({
+          ok: false,
+          message: 'Completa al menos título, fecha y lugar del taller.',
+        });
+      }
+
+      const created: TallerRecord = {
+        id: TALLERES_NEXT_ID++,
+        titulo,
+        fecha,
+        hora,
+        lugar,
+        descripcion,
+        cupos_texto: cuposTexto,
+        url_inscripcion: urlInscripcion,
+        activo,
+        creado_en: new Date().toISOString(),
+      };
+      TALLERES_LIST.push(created);
+      persistStore();
+      return res.json({ ok: true, id: created.id, taller: created });
+    }
+
+    if (accion === 'toggle_taller') {
+      const id = Number(body.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, message: 'ID de taller inválido.' });
+      }
+      const target = TALLERES_LIST.find((t) => t.id === id);
+      if (!target) {
+        return res.status(404).json({ ok: false, message: 'Taller no encontrado.' });
+      }
+      target.activo =
+        typeof body.activo === 'boolean'
+          ? body.activo
+            ? 1
+            : 0
+          : body.activo === 0 || body.activo === 1
+            ? Number(body.activo)
+            : target.activo === 1
+              ? 0
+              : 1;
+      persistStore();
+      return res.json({ ok: true, id, activo: target.activo });
+    }
+
+    if (accion === 'eliminar_taller') {
+      const id = Number(body.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, message: 'ID de taller inválido.' });
+      }
+      TALLERES_LIST = TALLERES_LIST.filter((t) => t.id !== id);
+      persistStore();
+      return res.json({ ok: true, id, deleted: true });
+    }
+
+    return res.status(400).json({
+      ok: false,
+      message: 'Acción no reconocida para /api/talleres.',
     });
   });
 
