@@ -537,12 +537,15 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
 
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
+        respuesta?: string;
         answer?: string;
+        error?: string;
         message?: string;
       } | null;
 
-      if (!response.ok || !data?.ok || !data.answer?.trim()) {
-        throw new Error(data?.message || 'Respuesta no disponible');
+      const replyText = (data?.respuesta ?? data?.answer ?? '').trim();
+      if (!response.ok || !data?.ok || !replyText) {
+        throw new Error(data?.error || data?.message || 'Respuesta no disponible');
       }
 
       setMessages((prev) => [
@@ -550,7 +553,7 @@ export const AsistenteAnida: React.FC<AsistenteAnidaProps> = ({
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: data.answer!.trim(),
+          text: replyText,
           source: 'gemini',
         },
       ]);

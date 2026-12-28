@@ -3031,25 +3031,27 @@ async function startServer() {
       });
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-helium',
         input: question,
         system_instruction: ASSISTANT_SYSTEM_INSTRUCTION,
         store: false,
       });
 
-      const answer = (interaction.output_text ?? '').trim();
-      if (!answer) {
+      const respuesta = (interaction.output_text ?? '').trim();
+      if (!respuesta) {
         return res.status(502).json({
           ok: false,
+          error: 'No se recibió una respuesta válida del asistente.',
           message: 'No se recibió una respuesta válida del asistente.',
         });
       }
 
-      return res.json({ ok: true, answer });
+      return res.json({ ok: true, respuesta, answer: respuesta });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error consultando el asistente.';
       return res.status(502).json({
         ok: false,
+        error: msg,
         message: `No fue posible responder en línea: ${msg}`,
       });
     }

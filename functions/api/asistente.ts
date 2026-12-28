@@ -1,5 +1,8 @@
 import { jsonResponse, type PagesContext } from '../_shared';
 
+const GEMINI_API_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent';
+
 const ASSISTANT_SYSTEM_INSTRUCTION = [
   'Eres el anfitrión naturalista de ANIDA Web, un proyecto social de arte, ciencia ciudadana y conservación nacido entre Pañul y Ciruelos en el corredor biocultural del secano costero (desde Ciruelos, Pañul y Alto Ramírez hasta las salinas, humedales y borde costero de Barrancas, Cáhuil, Punta de Lobos y Pichilemu, Región de O’Higgins, Chile).',
   'Guíate por el lema: "Solo se ama lo que se conoce, y se protege lo que se ama".',
@@ -10,9 +13,22 @@ const ASSISTANT_SYSTEM_INSTRUCTION = [
   'Responde SIEMPRE en español, con calidez, cercanía y rigor naturalista, en máximo 3 a 4 líneas breves sin listas largas ni markdown, invitando a dar un paso dentro de la web.',
 ].join(' ');
 
+interface GeminiRestResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+  error?: {
+    code?: number;
+    message?: string;
+    status?: string;
+  };
+}
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { request, env } = context;
-  const apiKey = env.GEMINI_API_KEY?.trim();
+  const apiKey = (env.GEMINI_API_KEY || '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return jsonResponse(
       {
@@ -23,14 +39,20 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     );
   }
 
-  let body: { question?: unknown } = {};
+  let body: { question?: unknown; pregunta?: unknown } = {};
   try {
-    body = (await request.json()) as { question?: unknown };
+    body = (await request.json()) as { question?: unknown; pregunta?: unknown };
   } catch {
     return jsonResponse({ ok: false, message: 'Cuerpo JSON inválido.' }, 400);
   }
 
-  const question = typeof body.question === 'string' ? body.question.trim() : '';
+  const rawQuestion =
+    typeof body.question === 'string'
+      ? body.question
+      : typeof body.pregunta === 'string'
+        ? body.pregunta
+        : '';
+  const question = rawQuestion.trim();
   if (!question || question.length > 400) {
     return jsonResponse(
       { ok: false, message: 'Escribe una pregunta válida (máximo 400 caracteres).' },
@@ -39,55 +61,75 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   }
 
   try {
-    const geminiResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: ASSISTANT_SYSTEM_INSTRUCTION }],
+    const geminiResp = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: ASSISTANT_SYSTEM_INSTRUCTION }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: question }],
           },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: question }],
-            },
-          ],
-          generationConfig: {
-            maxOutputTokens: 240,
-          },
-        }),
-      }
-    );
+        ],
+        generationConfig: {
+          maxOutputTokens: 600,
+        },
+      }),
+    });
+
+    const data = (await geminiResp.json().catch(() => null)) as GeminiRestResponse | null;
 
     if (!geminiResp.ok) {
+      const diagnostic =
+        data?.error?.message || `No fue posible obtener respuesta (${geminiResp.status}).`;
       return jsonResponse(
-        { ok: false, message: `No fue posible obtener respuesta (${geminiResp.status}).` },
+        {
+          ok: false,
+          status: geminiResp.status,
+          error: diagnostic,
+          message: diagnostic,
+        },
         502
       );
     }
 
-    const geminiJson = (await geminiResp.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
+    const firstText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const joinedText = data?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('');
+    const respuesta = (firstText?.trim() || joinedText?.trim() || '');
 
-    const answer = (
-      geminiJson.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? '')
-        .join('') ?? ''
-    ).trim();
-
-    if (!answer) {
-      return jsonResponse({ ok: false, message: 'Respuesta vacía del servicio.' }, 502);
+    if (!respuesta) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: data?.error?.message || 'Respuesta vacía del servicio.',
+          message: data?.error?.message || 'Respuesta vacía del servicio.',
+        },
+        502
+      );
     }
 
-    return jsonResponse({ ok: true, answer });
-  } catch {
+    return jsonResponse({
+      ok: true,
+      respuesta,
+      answer: respuesta,
+    });
+  } catch (err) {
+    const diagnostic =
+      err instanceof Error ? err.message : 'Error de red consultando el asistente.';
     return jsonResponse(
-      { ok: false, message: 'Error de red consultando el asistente.' },
+      {
+        ok: false,
+        error: diagnostic,
+        message: diagnostic,
+      },
       502
     );
   }
